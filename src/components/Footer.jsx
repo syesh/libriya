@@ -9,7 +9,7 @@ export default function Footer() {
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true"/>
           </div>
           <span className="font-serif font-bold text-[var(--color-primary-scholarly)]">
-            Open Read
+            Libriya
           </span>
           <span aria-hidden="true" className="opacity-40">
             &bull;

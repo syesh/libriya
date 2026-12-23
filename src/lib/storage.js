@@ -1,4 +1,4 @@
-export const LOCAL_STORAGE_KEY = "openread_guest_data_v2";
+export const LOCAL_STORAGE_KEY = "libriya_guest_data_v1";
 export const DEFAULT_READER_SETTINGS = {
     theme: "light",
     fontFamily: "serif",
@@ -146,7 +146,7 @@ export async function signOutUser() {
 }
 // --- FAVORITES (Per-User when signed in, Guest fallback otherwise) ---
 function getUserFavoritesKey(userId) {
-    return `openread_favorites_${userId}`;
+    return `libriya_favorites_${userId}`;
 }
 function readUserFavorites(userId) {
     if (typeof window === "undefined")
@@ -209,7 +209,7 @@ export async function removeFavoriteRecord(user, bookId) {
 }
 // --- READING PROGRESS (Per-user when signed in, browser-local for guests) ---
 function getProgressStorageKey(user) {
-    return user ? `openread_progress_${user.id}` : "openread_progress_guest";
+    return user ? `libriya_progress_${user.id}` : "libriya_progress_guest";
 }
 function readLocalProgressMap(user) {
     if (typeof window === "undefined")

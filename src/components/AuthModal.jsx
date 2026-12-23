@@ -149,7 +149,7 @@ export default function AuthModal() {
 
           <p className="mt-4 text-center text-[11px] text-gray-500">
             {authModalTab === "login" ? (<>
-                New to Open Read?{" "}
+                New to Libriya?{" "}
                 <button type="button" onClick={() => handleTabSwitch("register")} className="font-semibold text-[var(--color-secondary-blue)] hover:underline">
                   Create an account
                 </button>

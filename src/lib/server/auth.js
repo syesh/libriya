@@ -3,12 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cookies } from "next/headers";
-export const SESSION_COOKIE_NAME = "openread_session";
+export const SESSION_COOKIE_NAME = "libriya_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,24}$/;
 // Vercel serverless functions have a read-only /var/task filesystem; use /tmp there.
 const DATA_DIR = process.env.VERCEL
-    ? path.join(os.tmpdir(), "open-read-data")
+    ? path.join(os.tmpdir(), "libriya-data")
     : path.join(process.cwd(), ".data");
 const USERS_FILE = path.join(DATA_DIR, "users.json");
 const SECRET_FILE = path.join(DATA_DIR, "session.secret");

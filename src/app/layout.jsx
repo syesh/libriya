@@ -3,8 +3,8 @@ import ErrorBoundary from "@/components/ui/ErrorBoundary";
 import "./globals.css";
 export const metadata = {
     title: {
-        default: "Open Read | Public Domain Ebook Reader",
-        template: "%s | Open Read",
+        default: "Libriya | Public Domain Ebook Reader",
+        template: "%s | Libriya",
     },
     description: "A scholarly, distraction-free in-browser EPUB reader for public domain literature.",
 };
