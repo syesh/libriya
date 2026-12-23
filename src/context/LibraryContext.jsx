@@ -53,7 +53,8 @@ export function LibraryProvider({ children }) {
         })();
         const handleStorage = (e) => {
             if (e.key === LOCAL_STORAGE_KEY ||
-                (user && e.key === `openread_progress_${user.id}`)) {
+                e.key === "libriya_progress_guest" ||
+                (user && (e.key === `libriya_progress_${user.id}` || e.key === `libriya_favorites_${user.id}`))) {
                 refreshLibrary();
             }
         };

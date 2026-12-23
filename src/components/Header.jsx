@@ -83,7 +83,7 @@ export default function Header() {
           </div>
           <div className="hidden sm:block">
             <span className="block font-serif text-lg font-bold leading-none tracking-tight">
-              Open Read
+              Libriya
             </span>
             <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-[var(--color-ink-muted)]">
               Public Domain Library

@@ -1,4 +1,4 @@
--- SQL Schema Migration for Open Read E-Reader
+-- SQL Schema Migration for Libriya E-Reader
 -- Run this script in your Supabase SQL Editor (https://app.supabase.com)
 
 -- 1. Create Favorites Table

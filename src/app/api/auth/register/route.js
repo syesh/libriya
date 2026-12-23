@@ -11,7 +11,7 @@ export async function POST(request) {
             return NextResponse.json({ error: result.error || "Unable to create account." }, { status: 400 });
         }
         await setSessionCookie(result.user);
-        return NextResponse.json({ user: result.user, message: `Welcome to Open Read, ${result.user.username}!` }, { status: 201 });
+        return NextResponse.json({ user: result.user, message: `Welcome to Libriya, ${result.user.username}!` }, { status: 201 });
     }
     catch {
         return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });

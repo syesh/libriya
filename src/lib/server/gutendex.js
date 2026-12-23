@@ -42,7 +42,7 @@ export async function fetchGutendexCatalog(options) {
         signal: AbortSignal.timeout(10_000),
         headers: {
             Accept: "application/json",
-            "User-Agent": "Mozilla/5.0 (compatible; OpenRead/1.0)",
+            "User-Agent": "Mozilla/5.0 (compatible; Libriya/1.0)",
         },
     });
     if (!res.ok) {
@@ -62,7 +62,7 @@ export async function fetchGutendexBook(bookId) {
         signal: AbortSignal.timeout(10_000),
         headers: {
             Accept: "application/json",
-            "User-Agent": "Mozilla/5.0 (compatible; OpenRead/1.0)",
+            "User-Agent": "Mozilla/5.0 (compatible; Libriya/1.0)",
         },
     });
     if (!res.ok) {

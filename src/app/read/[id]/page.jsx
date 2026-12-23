@@ -39,10 +39,10 @@ function ReaderContent() {
     });
     useEffect(() => {
         if (bookMeta?.title) {
-            document.title = `${bookMeta.title} | Open Read`;
+            document.title = `${bookMeta.title} | Libriya`;
         }
         return () => {
-            document.title = "Open Read | Public Domain Ebook Reader";
+            document.title = "Libriya | Public Domain Ebook Reader";
         };
     }, [bookMeta?.title]);
     useEffect(() => {
