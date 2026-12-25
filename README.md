@@ -2,26 +2,27 @@
 
 A fast, distraction-free, in-browser EPUB e-reader for public domain literature built with **Next.js 16 (App Router)**, **React 19**, **JavaScript**, and **Tailwind CSS v4**.
 
-Browse 70,000+ free classics from [Project Gutenberg](https://www.gutenberg.org/) via [Gutendex](https://gutendex.com/), read directly in your browser with customizable typography and themes, and track your reading progress and finished books.
+Browse **320,000+ free, legal public-domain books** from [Project Gutenberg](https://www.gutenberg.org/) (via [Gutendex](https://gutendex.com/)), [Internet Archive Verified Public Libraries](https://archive.org/) (Library of Congress, NYPL, Boston Public Library, University of Toronto, Biodiversity Heritage Library, UC Libraries), and [Open Library](https://openlibrary.org/), read directly in your browser with customizable typography and themes, and track your reading progress, bookmarks, notes, streaks, and offline library.
 
 ---
 
 ## Features
 
-- **Public Domain Catalog (`/`)**
-  - Featured **Book of the Day** hero section
-  - Instant search with `/` keyboard shortcut and category filtering (`Fiction`, `Philosophy`, `History`, `Science`, `Poetry`)
-  - Resilient 3-tier catalog loading (direct Gutendex → cached `/api/catalog` → built-in curated classics fallback)
-  - Automatic mirror fallback for book covers (`gutenberg.pglaf.org` → `aleph.pglaf.org` → `www.gutenberg.org` → typographic cover)
-- **In-Browser EPUB Reader (`/read/[id]`)**
-  - Powered by `epubjs` with parallel metadata + compact EPUB loading through a hardened, cached proxy (`/api/proxy-epub`)
-  - 1-click **Continuous Scroll** vs **Page Cards** toggle
-  - **Paper**, **Sepia**, and **Night** themes
+- **Multi-Source Public Domain Catalog (`/`)**
+  - **320,000+ verified legal public-domain EPUBs** across Project Gutenberg, Internet Archive Verified Public Libraries, and Open Library (`All`, `Gutenberg`, `Archive`, and `Open Library` source selector)
+  - Featured **Book of the Day** hero section & **Continue Reading** quick-resume strip
+  - Instant search with `/` keyboard shortcut, category filtering (`Fiction`, `Philosophy`, `History`, `Science`, `Poetry`), language & sort filters, and Book Quick-Details preview sheet
+  - Fast mirror-prioritized covers (`www.gutenberg.org` → `gutenberg.nabasny.com` → `gutenberg.pglaf.org` → Internet Archive / Open Library covers → typographic fallback)
+- **Fast, Touch-First In-Browser EPUB Reader (`/read/[id]`)**
+  - Powered by `epubjs` with **pass-through streaming** via `/api/proxy-epub` (first-chunk ZIP magic-byte verification, multi-mirror racing, 16-slot server LRU cache), **IndexedDB auto-caching** (<30ms repeat opens), and bandwidth-aware **hover/preview prefetching**
+  - 1-click **Continuous Scroll** vs **Page Cards** toggle, tap-to-toggle distraction-free chrome, and horizontal touch swipe page turns
+  - **Paper**, **Sepia**, and **Night** themes (plus app-wide adaptive Light/Dark mode)
   - Adjustable font family (`Serif`, `Sans`, `Mono`), text size (`14px–24px`), and line spacing (`1.4–2.2`)
-  - Interactive Table of Contents modal, keyboard navigation (`←` / `→` / `PageUp` / `PageDown`), and automatic reading progress saving
-- **Personal Library & Reading Status (`/library`)**
-  - Organize books across **Favorites**, **Currently Reading**, and **Finished** shelves
-  - 1-click **Mark Done / Mark Finished** toggles on catalog cards, inside the reader toolbar, and in the library
+  - Interactive Table of Contents, **Bookmarks & Personal Notes** (exact CFI jump), keyboard navigation (`←` / `→` / `PageUp` / `PageDown`), and 1-tap **Save Offline**
+- **Personal Library, Analytics & PWA (`/library`)**
+  - Organize books across **Favorites**, **Currently Reading**, **Finished**, and **Offline Ready** shelves with in-library search
+  - **Reading Stats, Daily Goal & Streak** tracker
+  - Installable **PWA** with service worker app-shell caching and IndexedDB offline EPUB storage
   - Works in **Guest Mode** (browser-local) or with per-user accounts
 - **Simple Username & Password Accounts**
   - Server-backed registration and login (`/api/auth/*`) using Node's `crypto.scryptSync` with per-user random salts, `timingSafeEqual` verification, and HMAC-SHA256 signed `HttpOnly` session cookies
@@ -40,7 +41,7 @@ Browse 70,000+ free classics from [Project Gutenberg](https://www.gutenberg.org/
 | UI Library | React 19 (JavaScript / JSX) |
 | Styling | Tailwind CSS v4, Lucide Icons |
 | EPUB Engine | `epubjs` |
-| Data Sources | Gutendex API, Project Gutenberg / PGLAF Mirrors |
+| Data Sources | Gutendex API, Project Gutenberg Mirrors, Internet Archive Verified Public Libraries, Open Library |
 | Authentication | Server-side `scrypt` + HMAC-signed `HttpOnly` cookies |
 
 ---

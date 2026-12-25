@@ -7,7 +7,7 @@ export default function CategoryTabs({ activeTopic, onSelectTopic }) {
     <div
       role="group"
       aria-label="Filter catalog by category"
-      className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0"
+      className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0"
     >
       {CATALOG_CATEGORIES.map((cat) => {
         const isActive =
@@ -18,10 +18,10 @@ export default function CategoryTabs({ activeTopic, onSelectTopic }) {
             type="button"
             aria-pressed={isActive}
             onClick={() => onSelectTopic(cat.topic)}
-            className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-all ${
+            className={`min-h-[38px] whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
               isActive
-                ? "bg-gradient-to-r from-[#0f1f33] to-[#1e3a58] text-white shadow-sm"
-                : "border border-[var(--color-outline-variant)] bg-white text-[var(--color-ink-muted)] hover:border-[#cfc3b0] hover:bg-[var(--color-paper-container-low)] hover:text-[var(--color-ink)]"
+                ? "bg-[var(--color-primary-container)] text-white shadow-sm ring-1 ring-amber-300/20"
+                : "border border-[var(--color-outline-variant)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent-gold)]/50 hover:text-[var(--color-ink)]"
             }`}
           >
             {cat.label}
