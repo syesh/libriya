@@ -1,5 +1,4 @@
 <div align="center">
-  <img src="public/logo.png" alt="Libriya Logo" width="84" height="84" />
   <h1>Libriya</h1>
   <p><strong>A quiet digital library for timeless English literature.</strong></p>
   <p>
