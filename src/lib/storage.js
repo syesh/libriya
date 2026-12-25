@@ -190,21 +190,23 @@ export async function getFavorites(user) {
 }
 
 export async function addFavoriteRecord(user, book) {
+  const key = String(book.book_id);
   const record = {
     ...book,
+    book_id: key,
     created_at: new Date().toISOString(),
   };
 
   if (user) {
     const existing = readUserFavorites(user.id);
-    if (!existing.some((f) => f.book_id === book.book_id)) {
+    if (!existing.some((f) => String(f.book_id) === key)) {
       writeUserFavorites(user.id, [record, ...existing]);
     }
     return record;
   }
 
   const current = getLocalData();
-  if (!current.favorites.some((f) => f.book_id === book.book_id)) {
+  if (!current.favorites.some((f) => String(f.book_id) === key)) {
     current.favorites.unshift(record);
     saveLocalData(current);
   }
@@ -212,17 +214,18 @@ export async function addFavoriteRecord(user, book) {
 }
 
 export async function removeFavoriteRecord(user, bookId) {
+  const key = String(bookId);
   if (user) {
     const existing = readUserFavorites(user.id);
     writeUserFavorites(
       user.id,
-      existing.filter((f) => f.book_id !== bookId)
+      existing.filter((f) => String(f.book_id) !== key)
     );
     return;
   }
 
   const current = getLocalData();
-  current.favorites = current.favorites.filter((f) => f.book_id !== bookId);
+  current.favorites = current.favorites.filter((f) => String(f.book_id) !== key);
   saveLocalData(current);
 }
 
@@ -239,9 +242,8 @@ function readLocalProgressMap(user) {
     const parsed = JSON.parse(raw);
     const map = {};
     for (const [key, value] of Object.entries(parsed)) {
-      const numKey = Number(key);
-      if (Number.isInteger(numKey) && value && typeof value === "object") {
-        map[numKey] = value;
+      if (key && value && typeof value === "object") {
+        map[String(key)] = { ...value, book_id: String(value.book_id ?? key) };
       }
     }
     return map;
@@ -263,6 +265,7 @@ export async function saveBookProgress(
   existingProgress,
   bookSnapshot
 ) {
+  const key = String(bookId);
   const ownerId = user?.id ?? "guest";
   const clampedPercent = Math.min(
     100,
@@ -272,9 +275,9 @@ export async function saveBookProgress(
     finished !== undefined ? finished : Boolean(existingProgress?.finished);
 
   const record = {
-    id: `${ownerId}_${bookId}`,
+    id: `${ownerId}_${key}`,
     user_id: ownerId,
-    book_id: bookId,
+    book_id: key,
     cfi_location: cfiLocation,
     progress_percent: clampedPercent,
     finished: resolvedFinished,
@@ -287,7 +290,7 @@ export async function saveBookProgress(
   if (typeof window !== "undefined") {
     try {
       const map = readLocalProgressMap(user);
-      map[bookId] = record;
+      map[key] = record;
       localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
     } catch (e) {
       console.warn("Failed to save reading progress:", e);
@@ -300,7 +303,7 @@ export async function clearBookProgress(user, bookId) {
   if (typeof window === "undefined") return;
   try {
     const map = readLocalProgressMap(user);
-    delete map[bookId];
+    delete map[String(bookId)];
     localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
   } catch (e) {
     console.warn("Failed to remove reading progress:", e);

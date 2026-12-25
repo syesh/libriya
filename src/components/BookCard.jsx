@@ -10,25 +10,37 @@ import {
   Info,
 } from "lucide-react";
 import { useLibrary } from "@/context/LibraryContext";
-import { formatAuthors, getCoverUrl } from "@/lib/bookUtils";
+import { formatAuthors, getCoverUrl, getSourceBadge } from "@/lib/bookUtils";
+import { prefetchEpub } from "@/lib/epubPrefetch";
 import BookCover from "@/components/ui/BookCover";
 
 const BookCard = memo(function BookCard({ book, onSelectDetails }) {
   const { isFavorite, isOffline, toggleFavorite, progressMap, setBookFinished } =
     useLibrary();
 
-  const isFav = isFavorite(book.id);
-  const offlineReady = isOffline(book.id);
-  const progress = progressMap[book.id];
+  const bookKey = String(book.id);
+  const isFav = isFavorite(bookKey);
+  const offlineReady = isOffline(bookKey);
+  const progress = progressMap[bookKey];
   const isFinished = Boolean(progress?.finished);
   const coverUrl = getCoverUrl(book);
   const authorName = formatAuthors(book.authors);
+  const sourceBadge = getSourceBadge(book);
   const progressPct = progress ? Math.round(progress.progress_percent) : 0;
 
   const bookSnapshot = {
     title: book.title,
     author: authorName,
     cover_url: coverUrl,
+  };
+
+  const handleIntentPrefetch = () => {
+    prefetchEpub({
+      bookId: bookKey,
+      title: book.title,
+      author: authorName,
+      coverUrl,
+    });
   };
 
   const handleFavoriteClick = async (e) => {
@@ -49,7 +61,10 @@ const BookCard = memo(function BookCard({ book, onSelectDetails }) {
   };
 
   return (
-    <article className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-3 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[var(--color-accent-gold)]/60 hover:shadow-lg sm:p-3.5">
+    <article
+      onMouseEnter={handleIntentPrefetch}
+      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-3 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[var(--color-accent-gold)]/60 hover:shadow-lg sm:p-3.5"
+    >
       {/* Book Cover Container */}
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-[var(--color-paper-container)] shadow-sm">
         <div
@@ -88,6 +103,11 @@ const BookCard = memo(function BookCard({ book, onSelectDetails }) {
             >
               <CloudCheck className="h-3 w-3" aria-hidden="true" />
               Offline
+            </span>
+          )}
+          {sourceBadge !== "Gutenberg" && (
+            <span className="inline-flex w-fit items-center rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-semibold text-sky-200 backdrop-blur-xs">
+              {sourceBadge}
             </span>
           )}
         </div>

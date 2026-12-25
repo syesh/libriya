@@ -16,11 +16,12 @@ export default function ContinueReadingSection() {
       .slice(0, 4);
 
     return entries.map((p) => {
-      const fav = favorites.find((f) => f.book_id === p.book_id);
-      const off = offlineBooks.find((o) => o.bookId === p.book_id);
+      const key = String(p.book_id);
+      const fav = favorites.find((f) => String(f.book_id) === key);
+      const off = offlineBooks.find((o) => String(o.bookId) === key);
       return {
-        bookId: p.book_id,
-        title: p.title || fav?.title || off?.title || `Book #${p.book_id}`,
+        bookId: key,
+        title: p.title || fav?.title || off?.title || `Book #${key}`,
         author: p.author || fav?.author || off?.author || "Public Domain Edition",
         coverUrl: p.cover_url || fav?.cover_url || off?.coverUrl || "",
         progressPercent: Math.round(p.progress_percent || 0),

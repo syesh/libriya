@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { queryFallbackCatalog } from "@/lib/fallbackCatalog";
 
-const MAX_CACHE_ENTRIES = 60;
+const MAX_CACHE_ENTRIES = 80;
 const catalogCache = new Map();
 
 function setCacheEntry(key, data) {
@@ -14,7 +14,7 @@ function setCacheEntry(key, data) {
   catalogCache.set(key, data);
 }
 
-function buildParams(page, search, topic, languages, sort) {
+function buildApiParams(page, search, topic, languages, sort, source) {
   const params = new URLSearchParams({ page: String(page) });
   if (search.trim()) {
     params.set("search", search.trim());
@@ -27,15 +27,23 @@ function buildParams(page, search, topic, languages, sort) {
   if (sort && sort !== "popular") {
     params.set("sort", sort);
   }
+  if (source && source !== "all") {
+    params.set("source", source);
+  }
   return params.toString();
 }
 
-function buildCatalogUrl(page, search, topic, languages, sort) {
-  return `/api/catalog?${buildParams(page, search, topic, languages, sort)}`;
+function buildCatalogUrl(page, search, topic, languages, sort, source) {
+  return `/api/catalog?${buildApiParams(page, search, topic, languages, sort, source)}`;
 }
 
 function buildDirectGutendexUrl(page, search, topic, languages, sort) {
-  return `https://gutendex.com/books/?${buildParams(page, search, topic, languages, sort)}`;
+  const params = new URLSearchParams({ page: String(page) });
+  if (search.trim()) params.set("search", search.trim());
+  else if (topic.trim()) params.set("topic", topic.trim());
+  if (languages?.trim()) params.set("languages", languages.trim());
+  if (sort && sort !== "popular") params.set("sort", sort);
+  return `https://gutendex.com/books/?${params.toString()}`;
 }
 
 async function fetchCatalogWithFallback(
@@ -44,24 +52,50 @@ async function fetchCatalogWithFallback(
   topic,
   languages,
   sort,
+  source,
   signal
 ) {
+  const apiUrl = buildCatalogUrl(page, search, topic, languages, sort, source);
   const directUrl = buildDirectGutendexUrl(page, search, topic, languages, sort);
-  const apiUrl = buildCatalogUrl(page, search, topic, languages, sort);
 
+  // For Gutenberg-only queries, try direct Gutendex first (bypasses cloud IP throttling)
+  if (source === "gutenberg") {
+    try {
+      const directRes = await fetch(directUrl, { signal });
+      if (directRes.ok) {
+        const data = await directRes.json();
+        return {
+          ...data,
+          results: (data.results || []).map((b) => ({ ...b, source: "gutenberg" })),
+        };
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+    }
+  }
+
+  // Federated multi-source / Archive / Open Library via our server-cached /api/catalog
   try {
-    const directRes = await fetch(directUrl, { signal });
-    if (directRes.ok) {
-      return await directRes.json();
+    const res = await fetch(apiUrl, { signal });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.results?.length > 0 || search.trim()) {
+        return data;
+      }
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
   }
 
+  // Direct Gutendex fallback
   try {
-    const res = await fetch(apiUrl, { signal });
-    if (res.ok) {
-      return await res.json();
+    const directRes = await fetch(directUrl, { signal });
+    if (directRes.ok) {
+      const data = await directRes.json();
+      return {
+        ...data,
+        results: (data.results || []).map((b) => ({ ...b, source: "gutenberg" })),
+      };
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
@@ -76,9 +110,10 @@ export function useCatalog(
   topic,
   initialData,
   languages = "",
-  sort = "popular"
+  sort = "popular",
+  source = "all"
 ) {
-  const url = buildCatalogUrl(page, search, topic, languages, sort);
+  const url = buildCatalogUrl(page, search, topic, languages, sort, source);
 
   if (initialData && initialData.key === url && !catalogCache.has(url)) {
     setCacheEntry(url, initialData.data);
@@ -104,7 +139,14 @@ export function useCatalog(
     prefetchControllerRef.current?.abort();
 
     const prefetchNextPage = (nextPage) => {
-      const nextUrl = buildCatalogUrl(nextPage, search, topic, languages, sort);
+      const nextUrl = buildCatalogUrl(
+        nextPage,
+        search,
+        topic,
+        languages,
+        sort,
+        source
+      );
       if (catalogCache.has(nextUrl)) return;
       const prefetchController = new AbortController();
       prefetchControllerRef.current = prefetchController;
@@ -114,6 +156,7 @@ export function useCatalog(
         topic,
         languages,
         sort,
+        source,
         prefetchController.signal
       )
         .then((data) => {
@@ -141,6 +184,7 @@ export function useCatalog(
       topic,
       languages,
       sort,
+      source,
       controller.signal
     )
       .then((data) => {
@@ -162,7 +206,7 @@ export function useCatalog(
       controller.abort();
       prefetchControllerRef.current?.abort();
     };
-  }, [url, page, search, topic, languages, sort, retryToken]);
+  }, [url, page, search, topic, languages, sort, source, retryToken]);
 
   const cachedData =
     catalogCache.get(url) ??

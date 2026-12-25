@@ -26,8 +26,8 @@ import ErrorBoundary from "@/components/ui/ErrorBoundary";
 function ReaderContent() {
   const params = useParams();
   const router = useRouter();
-  const bookIdStr = Array.isArray(params.id) ? params.id[0] : params.id;
-  const bookId = Number.parseInt(bookIdStr || "0", 10);
+  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const bookId = rawId ? decodeURIComponent(rawId) : "";
 
   const viewerRef = useRef(null);
 

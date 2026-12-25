@@ -114,48 +114,49 @@ export function LibraryProvider({ children }) {
   }, [user, authLoading, refreshLibrary]);
 
   const favoriteIds = useMemo(
-    () => new Set(favorites.map((f) => f.book_id)),
+    () => new Set(favorites.map((f) => String(f.book_id))),
     [favorites]
   );
 
   const offlineIds = useMemo(
-    () => new Set(offlineBooks.map((b) => b.bookId)),
+    () => new Set(offlineBooks.map((b) => String(b.bookId))),
     [offlineBooks]
   );
 
   const isFavorite = useCallback(
-    (bookId) => favoriteIds.has(bookId),
+    (bookId) => favoriteIds.has(String(bookId)),
     [favoriteIds]
   );
 
   const isOffline = useCallback(
-    (bookId) => offlineIds.has(bookId),
+    (bookId) => offlineIds.has(String(bookId)),
     [offlineIds]
   );
 
   const toggleFavorite = useCallback(
     async (book) => {
-      const currentlyFav = favoriteIds.has(book.book_id);
+      const key = String(book.book_id);
+      const currentlyFav = favoriteIds.has(key);
       const previousFavorites = favorites;
 
       if (currentlyFav) {
-        setFavorites((prev) => prev.filter((f) => f.book_id !== book.book_id));
+        setFavorites((prev) => prev.filter((f) => String(f.book_id) !== key));
       } else {
         setFavorites((prev) => [
-          { ...book, created_at: new Date().toISOString() },
+          { ...book, book_id: key, created_at: new Date().toISOString() },
           ...prev,
         ]);
       }
 
       try {
         if (currentlyFav) {
-          await removeFavoriteRecord(user, book.book_id);
+          await removeFavoriteRecord(user, key);
           showToast(`Removed "${book.title}" from favorites`, "info");
           return false;
         } else {
-          const saved = await addFavoriteRecord(user, book);
+          const saved = await addFavoriteRecord(user, { ...book, book_id: key });
           setFavorites((prev) =>
-            prev.map((f) => (f.book_id === book.book_id ? saved : f))
+            prev.map((f) => (String(f.book_id) === key ? saved : f))
           );
           showToast(`Added "${book.title}" to favorites`, "success");
           return true;
@@ -171,31 +172,33 @@ export function LibraryProvider({ children }) {
 
   const updateProgress = useCallback(
     async (bookId, cfiLocation, progressPercent, finished, bookSnapshot) => {
-      const existing = progressMap[bookId] ?? null;
+      const key = String(bookId);
+      const existing = progressMap[key] ?? null;
       const saved = await saveBookProgress(
         user,
-        bookId,
+        key,
         cfiLocation,
         progressPercent,
         finished,
         existing,
         bookSnapshot
       );
-      setProgressMap((prev) => ({ ...prev, [bookId]: saved }));
+      setProgressMap((prev) => ({ ...prev, [key]: saved }));
     },
     [user, progressMap]
   );
 
   const setBookFinished = useCallback(
     async (bookId, finished, bookSnapshot) => {
-      const existing = progressMap[bookId] ?? null;
+      const key = String(bookId);
+      const existing = progressMap[key] ?? null;
       const cfi = existing?.cfi_location || "";
       const pct = finished
         ? 100
         : existing?.progress_percent && existing.progress_percent < 100
         ? existing.progress_percent
         : 0;
-      await updateProgress(bookId, cfi, pct, finished, bookSnapshot);
+      await updateProgress(key, cfi, pct, finished, bookSnapshot);
       showToast(
         finished ? "Marked as finished!" : "Moved back to currently reading.",
         "success"
@@ -206,10 +209,11 @@ export function LibraryProvider({ children }) {
 
   const removeProgress = useCallback(
     async (bookId) => {
-      await clearBookProgress(user, bookId);
+      const key = String(bookId);
+      await clearBookProgress(user, key);
       setProgressMap((prev) => {
         const next = { ...prev };
-        delete next[bookId];
+        delete next[key];
         return next;
       });
       showToast("Removed from reading list.", "info");
@@ -228,7 +232,7 @@ export function LibraryProvider({ children }) {
 
       const record = {
         id,
-        bookId: Number(bookId),
+        bookId: String(bookId),
         cfi,
         chapterTitle: chapterTitle.trim(),
         progressPercent: Math.round(progressPercent),
@@ -274,7 +278,7 @@ export function LibraryProvider({ children }) {
   );
 
   const getBookBookmarks = useCallback(
-    (bookId) => bookmarks.filter((b) => b.bookId === Number(bookId)),
+    (bookId) => bookmarks.filter((b) => String(b.bookId) === String(bookId)),
     [bookmarks]
   );
 

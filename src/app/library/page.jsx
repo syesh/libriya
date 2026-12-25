@@ -41,12 +41,12 @@ function LibraryContent() {
   const [filterQuery, setFilterQuery] = useState("");
   const [metaState, setMetaState] = useState({ idsKey: "", map: {} });
 
-  // Only fetch metadata for progress items that don't already have a saved snapshot
+  // Only fetch numeric Gutenberg metadata for legacy progress items missing a snapshot
   const missingMetaIds = useMemo(
     () =>
       Object.values(progressMap)
-        .filter((p) => p && p.book_id > 0 && !p.title)
-        .map((p) => p.book_id)
+        .filter((p) => p && /^\d+$/.test(String(p.book_id)) && !p.title)
+        .map((p) => Number(p.book_id))
         .sort((a, b) => a - b),
     [progressMap]
   );
@@ -96,10 +96,10 @@ function LibraryContent() {
 
     for (const prog of Object.values(progressMap)) {
       if (!prog || !prog.book_id) continue;
-      const bookId = prog.book_id;
+      const bookId = String(prog.book_id);
       const meta = bookMetadataMap[bookId];
-      const favMatch = favorites.find((f) => f.book_id === bookId);
-      const offMatch = offlineBooks.find((o) => o.bookId === bookId);
+      const favMatch = favorites.find((f) => String(f.book_id) === bookId);
+      const offMatch = offlineBooks.find((o) => String(o.bookId) === bookId);
 
       const item = {
         bookId,

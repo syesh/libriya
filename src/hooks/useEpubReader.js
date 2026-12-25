@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import ePub from "epubjs";
-import { formatAuthors, getCoverUrl, isValidBookId } from "@/lib/bookUtils";
+import {
+  formatAuthors,
+  getCoverUrl,
+  getEpubProxyUrl,
+  parseBookKey,
+} from "@/lib/bookUtils";
 import {
   deleteOfflineEpub,
   getOfflineEpub,
@@ -83,12 +88,16 @@ export function useEpubReader({
   onReadingMinute,
   onOfflineStatusChange,
 }) {
+  const parsedKey = parseBookKey(bookId);
+  const normalizedKey = parsedKey?.key || "";
+  const validBookId = Boolean(parsedKey);
+
   const bookRef = useRef(null);
   const renditionRef = useRef(null);
   const epubCacheRef = useRef(null);
   const currentCfiRef = useRef(initialCfi ?? null);
 
-  const [prevBookId, setPrevBookId] = useState(bookId);
+  const [prevKey, setPrevKey] = useState(normalizedKey);
   const [bookMeta, setBookMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -101,8 +110,8 @@ export function useEpubReader({
   const [isOfflineCached, setIsOfflineCached] = useState(false);
   const [savingOffline, setSavingOffline] = useState(false);
 
-  if (bookId !== prevBookId) {
-    setPrevBookId(bookId);
+  if (normalizedKey !== prevKey) {
+    setPrevKey(normalizedKey);
     setBookMeta(null);
     setLoading(true);
     setError(null);
@@ -156,38 +165,43 @@ export function useEpubReader({
   useEffect(() => {
     promptDismissedRef.current = false;
     currentCfiRef.current = initialCfi ?? null;
-  }, [bookId, initialCfi]);
+  }, [normalizedKey, initialCfi]);
 
-  const validBookId = isValidBookId(bookId);
-
-  // 1. Fetch book metadata in parallel (falls back to direct Gutendex)
+  // 1. Fetch book metadata in parallel (supports both Gutenberg and Internet Archive!)
   useEffect(() => {
     if (!validBookId) return;
     const controller = new AbortController();
 
-    fetch(`/api/catalog?id=${bookId}`, { signal: controller.signal })
-      .then((res) =>
-        res.ok
-          ? res.json()
-          : fetch(`https://gutendex.com/books/${bookId}`, {
-              signal: controller.signal,
-            }).then((r) => (r.ok ? r.json() : null))
-      )
+    fetch(`/api/catalog?id=${encodeURIComponent(normalizedKey)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (res.ok) return res.json();
+        if (parsedKey?.source === "gutenberg") {
+          return fetch(`https://gutendex.com/books/${parsedKey.gutenbergId}`, {
+            signal: controller.signal,
+          }).then((r) => (r.ok ? r.json() : null));
+        }
+        return null;
+      })
       .then((data) => {
         if (data) setBookMeta(data);
       })
       .catch(() => {
-        // Non-fatal: EPUB still loads via bookId or IndexedDB offline cache
+        // Non-fatal
       });
 
     return () => controller.abort();
-  }, [bookId, validBookId]);
+  }, [normalizedKey, validBookId, parsedKey?.source, parsedKey?.gutenbergId]);
 
-  // 2. Track active reading minutes while book is open and tab is visible
+  // 2. Track active reading minutes while book is open and visible
   useEffect(() => {
     if (!validBookId || loading || error) return;
     const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible"
+      ) {
         onReadingMinuteRef.current?.(1);
       }
     }, 60_000);
@@ -207,7 +221,7 @@ export function useEpubReader({
     settings,
   ]);
 
-  // 4. Load EPUB (IndexedDB offline cache first, then /api/proxy-epub)
+  // 4. Load EPUB: IndexedDB cache first (<30ms), then fast proxy + auto-cache!
   useEffect(() => {
     if (!validBookId || !viewerRef.current) return;
 
@@ -222,14 +236,14 @@ export function useEpubReader({
         viewerRef.current?.replaceChildren();
 
         let arrayBuffer;
-        const offlineRecord = await getOfflineEpub(bookId);
+        const offlineRecord = await getOfflineEpub(normalizedKey);
         if (!active) return;
 
         if (offlineRecord?.buffer) {
-          setIsOfflineCached(true);
+          setIsOfflineCached(Boolean(offlineRecord.pinned));
           if (!bookMetaRef.current && offlineRecord.title) {
             setBookMeta({
-              id: bookId,
+              id: normalizedKey,
               title: offlineRecord.title,
               authors: offlineRecord.author ? [{ name: offlineRecord.author }] : [],
               formats: offlineRecord.coverUrl
@@ -238,19 +252,20 @@ export function useEpubReader({
             });
           }
           epubCacheRef.current = {
-            bookId,
+            bookKey: normalizedKey,
             buffer: offlineRecord.buffer.slice(0),
           };
           arrayBuffer = offlineRecord.buffer.slice(0);
         } else if (
           epubCacheRef.current &&
-          epubCacheRef.current.bookId === bookId
+          epubCacheRef.current.bookKey === normalizedKey
         ) {
           arrayBuffer = epubCacheRef.current.buffer.slice(0);
         } else {
-          const res = await fetch(`/api/proxy-epub?bookId=${bookId}`, {
-            signal: fetchController.signal,
-          });
+          const proxyUrl = getEpubProxyUrl(normalizedKey);
+          if (!proxyUrl) throw new Error("Unsupported book identifier.");
+
+          const res = await fetch(proxyUrl, { signal: fetchController.signal });
           if (!res.ok) {
             throw new Error(
               `Could not download EPUB file (HTTP ${res.status}).`
@@ -258,8 +273,22 @@ export function useEpubReader({
           }
           const fetched = await res.arrayBuffer();
           if (!active) return;
-          epubCacheRef.current = { bookId, buffer: fetched.slice(0) };
+          epubCacheRef.current = {
+            bookKey: normalizedKey,
+            buffer: fetched.slice(0),
+          };
           arrayBuffer = fetched;
+
+          // Auto-cache in IndexedDB so repeat opens & layout switches are instant!
+          const meta = bookMetaRef.current;
+          saveOfflineEpub({
+            bookId: normalizedKey,
+            buffer: fetched,
+            title: meta?.title || "",
+            author: meta ? formatAuthors(meta.authors) : "",
+            coverUrl: meta ? getCoverUrl(meta) : "",
+            pinned: false,
+          }).catch(() => {});
         }
 
         if (!active || !viewerRef.current) return;
@@ -278,7 +307,6 @@ export function useEpubReader({
         });
         renditionRef.current = rendition;
 
-        // Inject scroll rules + touch swipe & tap-to-toggle-chrome inside EPUB iframe
         rendition.hooks.content.register((contents) => {
           const doc = contents?.document;
           if (!doc) return;
@@ -312,22 +340,17 @@ export function useEpubReader({
               const dy = e.changedTouches[0].clientY - touchStartY;
               const dt = Date.now() - touchStartTime;
 
-              // Swipe left/right for page turns in paginated mode
               if (
                 settingsRef.current.flowMode === "paginated" &&
                 dt < 500 &&
                 Math.abs(dx) > 48 &&
                 Math.abs(dx) > Math.abs(dy) * 1.4
               ) {
-                if (dx < 0) {
-                  renditionRef.current?.next();
-                } else {
-                  renditionRef.current?.prev();
-                }
+                if (dx < 0) renditionRef.current?.next();
+                else renditionRef.current?.prev();
                 return;
               }
 
-              // Quick tap (non-link, no selection) toggles distraction-free chrome
               if (dt < 260 && Math.abs(dx) < 12 && Math.abs(dy) < 12) {
                 const target = e.target;
                 if (target?.closest?.("a, button, input")) return;
@@ -361,9 +384,7 @@ export function useEpubReader({
                 setProgressPercent(pct);
               }
             })
-            .catch(() => {
-              // Non-fatal
-            });
+            .catch(() => {});
         }, 300);
 
         book.loaded.navigation
@@ -372,9 +393,7 @@ export function useEpubReader({
               setToc(nav.toc);
             }
           })
-          .catch(() => {
-            // Ignore missing TOC
-          });
+          .catch(() => {});
 
         rendition.on("relocated", (location) => {
           if (!active) return;
@@ -392,9 +411,7 @@ export function useEpubReader({
           setCurrentCfi(cfi);
           setProgressPercent(pct);
 
-          if (saveTimerRef.current) {
-            clearTimeout(saveTimerRef.current);
-          }
+          if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
           saveTimerRef.current = setTimeout(() => {
             const meta = bookMetaRef.current;
             const snapshot = meta
@@ -444,13 +461,11 @@ export function useEpubReader({
       try {
         renditionRef.current?.destroy();
         bookRef.current?.destroy();
-      } catch {
-        // Ignore teardown errors
-      }
+      } catch {}
       renditionRef.current = null;
       bookRef.current = null;
     };
-  }, [bookId, validBookId, settings.flowMode, viewerRef]);
+  }, [normalizedKey, validBookId, settings.flowMode, viewerRef]);
 
   // 5. Debounced resize
   useEffect(() => {
@@ -463,9 +478,7 @@ export function useEpubReader({
         const loc = rendition.currentLocation();
         const savedCfi = loc?.start?.cfi;
         rendition.resize();
-        if (savedCfi) {
-          rendition.display(savedCfi);
-        }
+        if (savedCfi) rendition.display(savedCfi);
       }, 250);
     };
 
@@ -498,26 +511,27 @@ export function useEpubReader({
   }, []);
 
   const toggleOfflineSave = useCallback(async () => {
-    if (savingOffline) return;
+    if (savingOffline || !normalizedKey) return;
     setSavingOffline(true);
     try {
       if (isOfflineCached) {
-        const removed = await deleteOfflineEpub(bookId);
+        const removed = await deleteOfflineEpub(normalizedKey);
         if (removed) {
           setIsOfflineCached(false);
           onOfflineStatusChangeRef.current?.(false);
         }
       } else if (
         epubCacheRef.current &&
-        epubCacheRef.current.bookId === bookId
+        epubCacheRef.current.bookKey === normalizedKey
       ) {
         const meta = bookMetaRef.current;
         const saved = await saveOfflineEpub({
-          bookId,
+          bookId: normalizedKey,
           buffer: epubCacheRef.current.buffer,
-          title: meta?.title || `Book #${bookId}`,
+          title: meta?.title || `Book #${normalizedKey}`,
           author: meta ? formatAuthors(meta.authors) : "Public Domain Edition",
           coverUrl: meta ? getCoverUrl(meta) : "",
+          pinned: true,
         });
         if (saved) {
           setIsOfflineCached(true);
@@ -527,7 +541,7 @@ export function useEpubReader({
     } finally {
       setSavingOffline(false);
     }
-  }, [bookId, isOfflineCached, savingOffline]);
+  }, [normalizedKey, isOfflineCached, savingOffline]);
 
   return {
     bookMeta,

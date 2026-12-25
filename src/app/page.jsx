@@ -1,5 +1,5 @@
 import CatalogClient from "@/components/catalog/CatalogClient";
-import { fetchGutendexCatalog } from "@/lib/server/gutendex";
+import { fetchMultiSourceCatalog } from "@/lib/server/bookSources";
 
 export default async function CatalogPage({ searchParams }) {
   const resolved = await searchParams;
@@ -9,6 +9,7 @@ export default async function CatalogPage({ searchParams }) {
   const topic = resolved.topic || "";
   const languages = resolved.languages || "";
   const sort = resolved.sort || "popular";
+  const source = resolved.source || "all";
 
   const params = new URLSearchParams({ page: String(page) });
   if (search.trim()) {
@@ -22,16 +23,20 @@ export default async function CatalogPage({ searchParams }) {
   if (sort && sort !== "popular") {
     params.set("sort", sort);
   }
+  if (source && source !== "all") {
+    params.set("source", source);
+  }
   const cacheKey = `/api/catalog?${params.toString()}`;
 
   let initialCatalog = null;
   try {
-    const data = await fetchGutendexCatalog({
+    const data = await fetchMultiSourceCatalog({
       page,
       search,
       topic,
       languages,
       sort,
+      source,
       timeoutMs: 2500,
     });
     initialCatalog = { key: cacheKey, data };

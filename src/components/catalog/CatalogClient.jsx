@@ -13,7 +13,7 @@ import BookDetailSheet from "@/components/catalog/BookDetailSheet";
 import PaginationBar from "@/components/catalog/PaginationBar";
 import ErrorBoundary from "@/components/ui/ErrorBoundary";
 import { useCatalog } from "@/hooks/useCatalog";
-import { getBookOfTheDay } from "@/lib/bookUtils";
+import { CATALOG_SOURCES, getBookOfTheDay } from "@/lib/bookUtils";
 
 const LANGUAGE_OPTIONS = [
   { value: "", label: "All Languages" },
@@ -37,6 +37,7 @@ function CatalogContent({ initialCatalog }) {
   const topic = searchParams.get("topic") || "";
   const languages = searchParams.get("languages") || "";
   const sort = searchParams.get("sort") || "popular";
+  const source = searchParams.get("source") || "all";
   const rawPage = Number.parseInt(searchParams.get("page") || "1", 10);
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
@@ -44,9 +45,15 @@ function CatalogContent({ initialCatalog }) {
 
   const bookOfTheDay = useMemo(() => getBookOfTheDay(), []);
   const { books, totalCount, loading, error, hasNext, hasPrev, retry } =
-    useCatalog(page, search, topic, initialCatalog, languages, sort);
+    useCatalog(page, search, topic, initialCatalog, languages, sort, source);
 
-  const showHero = !search && !topic && !languages && sort === "popular" && page === 1;
+  const showHero =
+    !search &&
+    !topic &&
+    !languages &&
+    sort === "popular" &&
+    source === "all" &&
+    page === 1;
 
   const updateQuery = (overrides) => {
     const next = {
@@ -54,6 +61,7 @@ function CatalogContent({ initialCatalog }) {
       topic,
       languages,
       sort,
+      source,
       page: 1,
       ...overrides,
     };
@@ -62,6 +70,7 @@ function CatalogContent({ initialCatalog }) {
     else if (next.topic) params.set("topic", next.topic);
     if (next.languages) params.set("languages", next.languages);
     if (next.sort && next.sort !== "popular") params.set("sort", next.sort);
+    if (next.source && next.source !== "all") params.set("source", next.source);
     if (next.page > 1) params.set("page", String(next.page));
 
     const qs = params.toString();
@@ -112,13 +121,31 @@ function CatalogContent({ initialCatalog }) {
               )}
             </div>
 
-            {/* Compact Language & Sort Controls */}
+            {/* Compact Source, Language & Sort Controls */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-3 py-1.5 text-xs">
                 <SlidersHorizontal
-                  className="h-3.5 w-3.5 text-[var(--color-ink-muted)]"
+                  className="h-3.5 w-3.5 text-[var(--color-accent-gold)]"
                   aria-hidden="true"
                 />
+                <label htmlFor="catalog-source" className="sr-only">
+                  Library Source
+                </label>
+                <select
+                  id="catalog-source"
+                  value={source}
+                  onChange={(e) => updateQuery({ source: e.target.value })}
+                  className="bg-transparent font-semibold text-[var(--color-ink)] focus:outline-none"
+                >
+                  {CATALOG_SOURCES.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="inline-flex items-center rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-3 py-1.5 text-xs">
                 <label htmlFor="catalog-language" className="sr-only">
                   Language
                 </label>

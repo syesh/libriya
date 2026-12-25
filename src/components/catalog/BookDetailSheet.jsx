@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -9,11 +10,13 @@ import {
   Download,
   Globe,
   Heart,
+  Library,
 } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import BookCover from "@/components/ui/BookCover";
 import { useLibrary } from "@/context/LibraryContext";
-import { formatAuthors, getCoverUrl } from "@/lib/bookUtils";
+import { formatAuthors, getCoverUrl, getSourceBadge } from "@/lib/bookUtils";
+import { prefetchEpub } from "@/lib/epubPrefetch";
 
 export default function BookDetailSheet({ book, onClose }) {
   const {
@@ -25,6 +28,17 @@ export default function BookDetailSheet({ book, onClose }) {
     getBookBookmarks,
   } = useLibrary();
 
+  // Warm the EPUB binary while the user reads the book details
+  useEffect(() => {
+    if (!book) return;
+    prefetchEpub({
+      bookId: book.id,
+      title: book.title,
+      author: formatAuthors(book.authors),
+      coverUrl: getCoverUrl(book),
+    });
+  }, [book]);
+
   if (!book) {
     return (
       <BottomSheet open={false} onClose={onClose} title="Book Details">
@@ -33,14 +47,16 @@ export default function BookDetailSheet({ book, onClose }) {
     );
   }
 
+  const bookKey = String(book.id);
   const authorName = formatAuthors(book.authors);
   const coverUrl = getCoverUrl(book);
-  const isFav = isFavorite(book.id);
-  const offlineReady = isOffline(book.id);
-  const progress = progressMap[book.id];
+  const sourceLabel = getSourceBadge(book);
+  const isFav = isFavorite(bookKey);
+  const offlineReady = isOffline(bookKey);
+  const progress = progressMap[bookKey];
   const isFinished = Boolean(progress?.finished);
   const progressPct = progress ? Math.round(progress.progress_percent || 0) : 0;
-  const bookmarkCount = getBookBookmarks(book.id).length;
+  const bookmarkCount = getBookBookmarks(bookKey).length;
 
   const bookSnapshot = {
     title: book.title,
@@ -71,6 +87,11 @@ export default function BookDetailSheet({ book, onClose }) {
           <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
             {/* Metadata Pills */}
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-paper-container)] px-2.5 py-1 text-[var(--color-primary-scholarly)]">
+                <Library className="h-3 w-3" aria-hidden="true" />
+                {sourceLabel}
+              </span>
+
               {book.languages?.length > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-paper-container)] px-2.5 py-1 text-[var(--color-ink)] uppercase">
                   <Globe className="h-3 w-3 text-[var(--color-secondary-blue)]" aria-hidden="true" />
