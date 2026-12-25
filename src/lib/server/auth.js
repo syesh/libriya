@@ -14,6 +14,7 @@ const USERS_FILE = path.join(DATA_DIR, "users.json");
 const SECRET_FILE = path.join(DATA_DIR, "session.secret");
 let cachedUsers = null;
 let cachedSecret = null;
+let warnedMissingSecret = false;
 function ensureDataDir() {
     if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
@@ -23,18 +24,28 @@ function getSigningSecret() {
     if (process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32) {
         return process.env.AUTH_SECRET;
     }
+    if (process.env.VERCEL && !warnedMissingSecret) {
+        warnedMissingSecret = true;
+        console.warn("[Libriya Auth] AUTH_SECRET env var (>=32 chars) is not set on Vercel. Sessions may not persist across serverless instances.");
+    }
     if (cachedSecret)
         return cachedSecret;
-    ensureDataDir();
-    if (fs.existsSync(SECRET_FILE)) {
-        cachedSecret = fs.readFileSync(SECRET_FILE, "utf8").trim();
-        if (cachedSecret.length >= 32)
-            return cachedSecret;
+    try {
+        ensureDataDir();
+        if (fs.existsSync(SECRET_FILE)) {
+            cachedSecret = fs.readFileSync(SECRET_FILE, "utf8").trim();
+            if (cachedSecret.length >= 32)
+                return cachedSecret;
+        }
+        const generated = crypto.randomBytes(32).toString("hex");
+        fs.writeFileSync(SECRET_FILE, generated, { mode: 0o600 });
+        cachedSecret = generated;
+        return generated;
     }
-    const generated = crypto.randomBytes(32).toString("hex");
-    fs.writeFileSync(SECRET_FILE, generated, { mode: 0o600 });
-    cachedSecret = generated;
-    return generated;
+    catch {
+        cachedSecret = crypto.randomBytes(32).toString("hex");
+        return cachedSecret;
+    }
 }
 function loadUsers() {
     if (cachedUsers)
