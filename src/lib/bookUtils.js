@@ -460,9 +460,29 @@ export function getSourceBadge(book) {
 }
 
 export function sanitizeRedirectPath(rawPath) {
-  if (!rawPath) return "/";
-  if (!rawPath.startsWith("/") || rawPath.startsWith("//")) {
+  if (typeof rawPath !== "string") return "/";
+  const trimmed = rawPath.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 512 ||
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(trimmed)
+  ) {
     return "/";
   }
-  return rawPath;
+  try {
+    const parsed = new URL(trimmed, "https://libriya.local");
+    if (
+      parsed.origin !== "https://libriya.local" ||
+      !parsed.pathname.startsWith("/") ||
+      parsed.pathname.startsWith("//")
+    ) {
+      return "/";
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return "/";
+  }
 }

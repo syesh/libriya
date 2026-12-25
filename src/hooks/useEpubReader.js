@@ -302,12 +302,42 @@ export function useEpubReader({
           flow: isScrolled ? "scrolled-doc" : "paginated",
           manager: isScrolled ? "continuous" : "default",
           allowScriptedContent: false,
+          allowPopups: false,
         });
         renditionRef.current = rendition;
 
         rendition.hooks.content.register((contents) => {
           const doc = contents?.document;
           if (!doc) return;
+
+          // Defense-in-depth EPUB DOM sanitization: remove active/dangerous nodes & unsafe URIs
+          doc
+            .querySelectorAll(
+              'script, iframe, object, embed, applet, base, form, meta[http-equiv="refresh" i]'
+            )
+            .forEach((node) => node.remove());
+
+          doc.querySelectorAll("*").forEach((el) => {
+            for (const attr of Array.from(el.attributes || [])) {
+              const name = attr.name.toLowerCase();
+              const val = (attr.value || "").trim().toLowerCase();
+              if (name.startsWith("on")) {
+                el.removeAttribute(attr.name);
+              } else if (
+                (name === "href" || name === "src" || name === "xlink:href") &&
+                (val.startsWith("javascript:") ||
+                  val.startsWith("vbscript:") ||
+                  val.startsWith("data:text/html"))
+              ) {
+                el.removeAttribute(attr.name);
+              }
+            }
+          });
+
+          doc.querySelectorAll('a[href^="http://"], a[href^="https://"]').forEach((a) => {
+            a.setAttribute("rel", "noopener noreferrer");
+            a.setAttribute("target", "_blank");
+          });
 
           const style = doc.createElement("style");
           style.textContent = isScrolled

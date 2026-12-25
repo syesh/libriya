@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { isValidBookId, isValidIaIdentifier } from "@/lib/bookUtils";
+import {
+  checkRateLimit,
+  rateLimitExceededResponse,
+} from "@/lib/server/rateLimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,7 +45,15 @@ function setCachedEpub(key, buf) {
   epubMemoryCache.set(key, buf);
 }
 
-function parseAndValidateTrustedUrl(rawUrl) {
+function isIpLiteral(hostname) {
+  return (
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) ||
+    hostname.includes(":") ||
+    hostname === "localhost"
+  );
+}
+
+function parseAndValidateTrustedUrl(rawUrl, { requireEpubPath = false } = {}) {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.username || parsed.password) return null;
@@ -55,11 +67,33 @@ function parseAndValidateTrustedUrl(rawUrl) {
     if (parsed.port && parsed.port !== "443") return null;
 
     const hostname = parsed.hostname.toLowerCase();
+    if (
+      !hostname ||
+      hostname.endsWith(".") ||
+      isIpLiteral(hostname) ||
+      /[^\x20-\x7e]/.test(hostname)
+    ) {
+      return null;
+    }
+
     const isAllowed = ALLOWED_ROOT_DOMAINS.some(
       (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
     );
+    if (!isAllowed) return null;
 
-    return isAllowed ? parsed : null;
+    if (requireEpubPath) {
+      const pathLower = parsed.pathname.toLowerCase();
+      const looksLikeEpub =
+        pathLower.endsWith(".epub") ||
+        pathLower.endsWith(".epub3") ||
+        pathLower.endsWith(".epub.images") ||
+        pathLower.endsWith(".epub3.images") ||
+        pathLower.endsWith(".epub.noimages") ||
+        /^\/(?:ebooks|cache\/epub)\/\d+/.test(pathLower);
+      if (!looksLikeEpub) return null;
+    }
+
+    return parsed;
   } catch {
     return null;
   }
@@ -245,7 +279,12 @@ async function resolveInternetArchiveEpubUrl(iaId, signal) {
   const data = await metaRes.json();
   const files = Array.isArray(data?.result) ? data.result : [];
   const epubFile = files.find(
-    (f) => typeof f?.name === "string" && f.name.toLowerCase().endsWith(".epub")
+    (f) =>
+      typeof f?.name === "string" &&
+      f.name.length <= 240 &&
+      !f.name.includes("..") &&
+      !/[\u0000-\u001f\u007f\\]/.test(f.name) &&
+      f.name.toLowerCase().endsWith(".epub")
   );
   if (!epubFile) throw new Error("No EPUB file found for this Archive item.");
 
@@ -273,6 +312,8 @@ function buildCachedEpubResponse(arrayBuffer) {
     headers: {
       "Content-Type": "application/epub+zip",
       "Content-Length": arrayBuffer.byteLength.toString(),
+      "Content-Disposition": 'attachment; filename="book.epub"',
+      "Content-Security-Policy": "default-src 'none'; sandbox",
       "Cache-Control": "public, max-age=86400, s-maxage=604800",
       "X-Content-Type-Options": "nosniff",
       "Cross-Origin-Resource-Policy": "same-origin",
@@ -354,6 +395,8 @@ function buildStreamingEpubResponse(cacheKey, opened) {
 
   const headers = {
     "Content-Type": "application/epub+zip",
+    "Content-Disposition": 'attachment; filename="book.epub"',
+    "Content-Security-Policy": "default-src 'none'; sandbox",
     "Cache-Control": "public, max-age=86400, s-maxage=604800",
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -368,6 +411,15 @@ function buildStreamingEpubResponse(cacheKey, opened) {
 }
 
 export async function GET(request) {
+  const rl = checkRateLimit(request, {
+    scope: "proxy-epub",
+    limit: 45,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
+
   const fetchSite = request.headers.get("sec-fetch-site");
   if (
     fetchSite &&
@@ -377,7 +429,10 @@ export async function GET(request) {
   ) {
     return NextResponse.json(
       { error: "Cross-site requests to the EPUB proxy are forbidden." },
-      { status: 403, headers: { Vary: "Sec-Fetch-Site" } }
+      {
+        status: 403,
+        headers: { Vary: "Sec-Fetch-Site", "Cache-Control": "no-store" },
+      }
     );
   }
 
@@ -393,7 +448,7 @@ export async function GET(request) {
     if (!isValidIaIdentifier(iaIdParam)) {
       return NextResponse.json(
         { error: "Invalid 'iaId' parameter." },
-        { status: 400 }
+        { status: 400, headers: { "Cache-Control": "no-store" } }
       );
     }
     iaId = iaIdParam.trim();
@@ -402,16 +457,18 @@ export async function GET(request) {
     if (!isValidBookId(parsedId)) {
       return NextResponse.json(
         { error: "Invalid 'bookId' parameter." },
-        { status: 400 }
+        { status: 400, headers: { "Cache-Control": "no-store" } }
       );
     }
     bookId = parsedId;
   } else if (epubUrlParam && epubUrlParam.length <= 2048) {
-    const validatedUrl = parseAndValidateTrustedUrl(epubUrlParam);
+    const validatedUrl = parseAndValidateTrustedUrl(epubUrlParam, {
+      requireEpubPath: true,
+    });
     if (!validatedUrl) {
       return NextResponse.json(
-        { error: "Untrusted or invalid target domain." },
-        { status: 400 }
+        { error: "Untrusted or invalid target EPUB URL." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
       );
     }
     explicitUrl = validatedUrl;
@@ -482,7 +539,7 @@ export async function GET(request) {
   } catch {
     return NextResponse.json(
       { error: "Failed to download EPUB file from trusted mirrors." },
-      { status: 502 }
+      { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

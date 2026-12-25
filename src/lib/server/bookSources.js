@@ -202,10 +202,12 @@ export async function fetchOpenLibraryCatalog({
   });
 
   const qParts = ["language:eng"];
-  if (search.trim()) {
-    qParts.push(search.trim());
-  } else if (topic.trim()) {
-    qParts.push(`subject:${topic.trim()}`);
+  const cleanSearch = sanitizeLuceneTerm(search);
+  const cleanTopic = sanitizeLuceneTerm(topic);
+  if (cleanSearch) {
+    qParts.push(cleanSearch);
+  } else if (cleanTopic) {
+    qParts.push(`subject:${cleanTopic}`);
   } else {
     qParts.push("subject:classic");
   }

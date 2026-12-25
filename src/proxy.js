@@ -35,6 +35,11 @@ export async function proxy(request) {
     // Non-fatal if Supabase is temporarily unreachable
   }
 
+  const pathname = request.nextUrl.pathname;
+  if (pathname === "/library" || pathname.startsWith("/auth/")) {
+    supabaseResponse.headers.set("Cache-Control", "private, no-store, max-age=0");
+  }
+
   return supabaseResponse;
 }
 

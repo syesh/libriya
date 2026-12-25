@@ -4,6 +4,10 @@ import {
   fetchUnifiedBook,
 } from "@/lib/server/bookSources";
 import { fetchGutendexCatalog } from "@/lib/server/gutendex";
+import {
+  checkRateLimit,
+  rateLimitExceededResponse,
+} from "@/lib/server/rateLimit";
 import { FALLBACK_CLASSICS, queryFallbackCatalog } from "@/lib/fallbackCatalog";
 import { CATALOG_PAGE_SIZE, isValidBookId, isValidBookKey } from "@/lib/bookUtils";
 
@@ -16,14 +20,28 @@ const CACHE_HEADERS = {
 };
 
 const VALID_SOURCES = ["all", "gutenberg", "archive", "openlibrary"];
+const VALID_SORTS = ["popular", "ascending", "descending"];
+const TOPIC_REGEX = /^[a-zA-Z0-9 _-]{0,64}$/;
 
 export async function GET(request) {
+  const rl = checkRateLimit(request, {
+    scope: "catalog",
+    limit: 90,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
+
   const { searchParams } = request.nextUrl;
 
   const singleIdParam = searchParams.get("id");
   if (singleIdParam) {
     if (!isValidBookKey(singleIdParam)) {
-      return NextResponse.json({ error: "Invalid book ID." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid book ID." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
     try {
       const book = await fetchUnifiedBook(singleIdParam);
@@ -36,8 +54,8 @@ export async function GET(request) {
         return NextResponse.json(fallback, { headers: CACHE_HEADERS });
       }
       return NextResponse.json(
-        { error: `Failed to load book #${singleIdParam}.` },
-        { status: 502 }
+        { error: "Failed to load requested book." },
+        { status: 502, headers: { "Cache-Control": "no-store" } }
       );
     }
   }
@@ -78,9 +96,13 @@ export async function GET(request) {
   const rawPage = Number.parseInt(searchParams.get("page") || "1", 10);
   const page =
     Number.isFinite(rawPage) && rawPage > 0 && rawPage <= 5000 ? rawPage : 1;
-  const search = (searchParams.get("search") || "").slice(0, 200);
-  const topic = (searchParams.get("topic") || "").slice(0, 64);
-  const sort = (searchParams.get("sort") || "popular").slice(0, 16);
+  const search = (searchParams.get("search") || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .slice(0, 200);
+  const rawTopic = (searchParams.get("topic") || "").trim().slice(0, 64);
+  const topic = TOPIC_REGEX.test(rawTopic) ? rawTopic : "";
+  const rawSort = (searchParams.get("sort") || "popular").toLowerCase();
+  const sort = VALID_SORTS.includes(rawSort) ? rawSort : "popular";
   const rawSource = (searchParams.get("source") || "all").toLowerCase();
   const source = VALID_SOURCES.includes(rawSource) ? rawSource : "all";
 

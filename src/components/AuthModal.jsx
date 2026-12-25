@@ -374,7 +374,7 @@ export default function AuthModal() {
                 </div>
                 {authModalTab === "register" && (
                   <p className="mt-1 text-[11px] text-[var(--color-ink-muted)]">
-                    Minimum 8 characters.
+                    Minimum 8 characters with at least one letter and one number.
                   </p>
                 )}
               </div>

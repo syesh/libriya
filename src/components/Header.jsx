@@ -107,12 +107,12 @@ export default function Header() {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-2.5 px-3.5 sm:h-16 sm:gap-6 sm:px-6 lg:px-10">
         {/* Left: Monogram + Wordmark + Clear Primary Nav */}
-        <div className="flex shrink-0 items-center gap-7 lg:gap-9">
+        <div className="flex shrink-0 items-center gap-6 lg:gap-9">
           <Link
             href="/"
-            className="group flex items-center gap-2.5 text-[var(--color-primary-scholarly)]"
+            className="group flex items-center gap-2 text-[var(--color-primary-scholarly)] sm:gap-2.5"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -120,9 +120,9 @@ export default function Header() {
               alt=""
               width={32}
               height={32}
-              className="h-8 w-8 shrink-0 rounded-lg shadow-2xs transition-transform duration-150 group-hover:scale-105"
+              className="h-7 w-7 shrink-0 rounded-lg shadow-2xs transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8"
             />
-            <span className="font-serif text-[22px] font-bold tracking-tight leading-none">
+            <span className="font-serif text-[19px] font-bold tracking-tight leading-none sm:text-[22px]">
               Libriya
             </span>
           </Link>
@@ -182,8 +182,8 @@ export default function Header() {
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search books or authors..."
-              className="h-10 w-full rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-10 pr-10 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none"
+              placeholder="Search books..."
+              className="h-9 w-full rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-9 pr-9 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none sm:h-10 sm:pl-10 sm:pr-10"
             />
             {searchTerm ? (
               <button

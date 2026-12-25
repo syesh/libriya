@@ -1,7 +1,6 @@
-const CACHE_NAME = "libriya-shell-v2";
+const CACHE_NAME = "libriya-shell-v3";
 const APP_SHELL_URLS = [
   "/",
-  "/library",
   "/manifest.webmanifest",
   "/logo.png",
   "/icons/icon.svg",
@@ -39,9 +38,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept auth callbacks or streaming EPUB proxy responses
+  // Never intercept auth callbacks, authenticated My Shelf pages, or streaming EPUB proxy responses
   if (
     url.pathname.startsWith("/auth/") ||
+    url.pathname === "/library" ||
     url.pathname.startsWith("/api/proxy-epub")
   ) {
     return;

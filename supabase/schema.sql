@@ -3,18 +3,20 @@
 
 create table if not exists public.reading_progress (
   user_id uuid not null references auth.users (id) on delete cascade,
-  book_id text not null,
-  cfi_location text not null default '',
+  book_id text not null check (char_length(book_id) between 1 and 128),
+  cfi_location text not null default '' check (char_length(cfi_location) <= 512),
   progress_percent double precision not null default 0 check (progress_percent >= 0 and progress_percent <= 100),
   finished boolean not null default false,
-  title text not null default '',
-  author text not null default '',
-  cover_url text not null default '',
+  title text not null default '' check (char_length(title) <= 300),
+  author text not null default '' check (char_length(author) <= 200),
+  cover_url text not null default '' check (char_length(cover_url) <= 1024 and (cover_url = '' or cover_url ~ '^https://')),
   updated_at timestamptz not null default now(),
   primary key (user_id, book_id)
 );
 
 alter table public.reading_progress enable row level security;
+revoke all on public.reading_progress from anon;
+grant select, insert, update, delete on public.reading_progress to authenticated;
 
 drop policy if exists "Users can view their own reading progress" on public.reading_progress;
 create policy "Users can view their own reading progress"
@@ -50,15 +52,17 @@ create index if not exists idx_reading_progress_user_updated
 
 create table if not exists public.bookmarked_books (
   user_id uuid not null references auth.users (id) on delete cascade,
-  book_id text not null,
-  title text not null default '',
-  author text not null default '',
-  cover_url text not null default '',
+  book_id text not null check (char_length(book_id) between 1 and 128),
+  title text not null default '' check (char_length(title) <= 300),
+  author text not null default '' check (char_length(author) <= 200),
+  cover_url text not null default '' check (char_length(cover_url) <= 1024 and (cover_url = '' or cover_url ~ '^https://')),
   created_at timestamptz not null default now(),
   primary key (user_id, book_id)
 );
 
 alter table public.bookmarked_books enable row level security;
+revoke all on public.bookmarked_books from anon;
+grant select, insert, update, delete on public.bookmarked_books to authenticated;
 
 drop policy if exists "Users can view their own bookmarked books" on public.bookmarked_books;
 create policy "Users can view their own bookmarked books"

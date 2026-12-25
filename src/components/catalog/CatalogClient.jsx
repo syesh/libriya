@@ -79,7 +79,7 @@ function CatalogContent({ initialCatalog }) {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-10"
+        className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-10"
       >
         {/* Section 1: Persistent Book of the Day Spread */}
         <BookOfTheDayHero book={bookOfTheDay} />
@@ -94,11 +94,11 @@ function CatalogContent({ initialCatalog }) {
           className="scroll-mt-20 space-y-7"
         >
           {/* Architectural Underline Header Row */}
-          <div className="flex flex-col justify-between gap-4 border-b border-[var(--color-outline-variant)] pb-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center sm:border-b sm:border-[var(--color-outline-variant)] sm:pb-3">
             <div className="flex flex-wrap items-center gap-5 sm:gap-7">
               {search ? (
                 <div className="flex items-center gap-3 pb-1">
-                  <h2 className="font-serif text-2xl font-semibold text-[var(--color-primary-scholarly)]">
+                  <h2 className="font-serif text-xl font-semibold text-[var(--color-primary-scholarly)] sm:text-2xl">
                     Results for &ldquo;{search}&rdquo;
                   </h2>
                   <button
@@ -114,7 +114,7 @@ function CatalogContent({ initialCatalog }) {
                 <div
                   role="tablist"
                   aria-label="Catalog ordering"
-                  className="no-scrollbar flex items-center gap-6 overflow-x-auto pb-1 sm:pb-0"
+                  className="no-scrollbar flex w-full items-center gap-5 overflow-x-auto border-b border-[var(--color-outline-variant)] sm:w-auto sm:gap-6 sm:overflow-visible sm:border-b-0"
                 >
                   {VIEW_TABS.map((tab) => {
                     const active = sort === tab.value;
@@ -125,7 +125,7 @@ function CatalogContent({ initialCatalog }) {
                         role="tab"
                         aria-selected={active}
                         onClick={() => updateQuery({ sort: tab.value })}
-                        className={`whitespace-nowrap border-b-2 pb-2 text-sm transition-colors sm:-mb-[13px] sm:pb-3 ${
+                        className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm transition-colors sm:-mb-[13px] sm:pb-3 ${
                           active
                             ? "border-[var(--color-accent-gold)] font-semibold text-[var(--color-primary-scholarly)]"
                             : "border-transparent font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-primary-scholarly)]"
@@ -139,7 +139,7 @@ function CatalogContent({ initialCatalog }) {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <div className="grid w-full grid-cols-2 gap-2.5 text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               <label htmlFor="catalog-genre" className="sr-only">
                 Filter by genre
               </label>
@@ -149,7 +149,7 @@ function CatalogContent({ initialCatalog }) {
                 onChange={(e) =>
                   updateQuery({ search: "", topic: e.target.value })
                 }
-                className="cursor-pointer rounded-md border border-[var(--color-outline-variant)] bg-[var(--color-surface)] py-1.5 pl-2.5 pr-6 text-xs font-medium text-[var(--color-ink-muted)] transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none"
+                className="h-10 w-full cursor-pointer rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-ink-muted)] transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none sm:h-9 sm:w-auto sm:rounded-md sm:pl-2.5 sm:pr-6"
               >
                 {CATALOG_CATEGORIES.map((cat) => (
                   <option
@@ -169,7 +169,7 @@ function CatalogContent({ initialCatalog }) {
                 id="catalog-source"
                 value={source}
                 onChange={(e) => updateQuery({ source: e.target.value })}
-                className="cursor-pointer rounded-md border border-[var(--color-outline-variant)] bg-[var(--color-surface)] py-1.5 pl-2.5 pr-6 text-xs font-medium text-[var(--color-ink-muted)] transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none"
+                className="h-10 w-full cursor-pointer rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-ink-muted)] transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none sm:h-9 sm:w-auto sm:rounded-md sm:pl-2.5 sm:pr-6"
               >
                 {CATALOG_SOURCES.map((opt) => (
                   <option
@@ -188,7 +188,7 @@ function CatalogContent({ initialCatalog }) {
           {loading && (
             <div
               aria-label="Loading books"
-              className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10"
+              className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10"
             >
               {Array.from({ length: 8 }).map((_, idx) => (
                 <div key={idx} className="animate-pulse space-y-2.5">
@@ -253,7 +253,7 @@ function CatalogContent({ initialCatalog }) {
           {/* Consistent 4-Column × 2-Row Book Grid */}
           {!loading && !error && books.length > 0 && (
             <>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
                 {books.slice(0, 8).map((book) => (
                   <BookCard
                     key={book.id}

@@ -20,6 +20,28 @@ export const DEFAULT_READING_STATS = {
   dailyMinutes: {},
 };
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PASSWORD_HAS_LETTER = /[a-zA-Z]/;
+const PASSWORD_HAS_NUMBER = /\d/;
+
+function sanitizeText(value, maxLen) {
+  return String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeHttpsUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === "http:") parsed.protocol = "https:";
+    if (parsed.protocol !== "https:") return "";
+    return parsed.href.slice(0, 1024);
+  } catch {
+    return "";
+  }
+}
 function sanitizeSettings(raw) {
   const validThemes = ["light", "sepia", "dark"];
   const validFonts = ["serif", "sans", "mono"];
@@ -125,8 +147,11 @@ export async function loginWithEmail(email, password) {
   }
 
   const trimmedEmail = String(email || "").trim().toLowerCase();
-  if (!trimmedEmail || !password) {
-    return { success: false, message: "Please enter both email and password." };
+  if (!EMAIL_REGEX.test(trimmedEmail) || !password) {
+    return {
+      success: false,
+      message: "Please enter a valid email and password.",
+    };
   }
 
   try {
@@ -166,15 +191,25 @@ export async function registerWithEmail(email, password, username) {
   const trimmedEmail = String(email || "").trim().toLowerCase();
   const cleanUsername = String(username || "")
     .trim()
-    .replace(/[^a-zA-Z0-9_]/g, "");
+    .replace(/[^a-zA-Z0-9_]/g, "")
+    .slice(0, 24);
 
-  if (!trimmedEmail || !password) {
-    return { success: false, message: "Please enter an email and password." };
-  }
-  if (password.length < 8) {
+  if (!EMAIL_REGEX.test(trimmedEmail) || !password) {
     return {
       success: false,
-      message: "Password must be at least 8 characters long.",
+      message: "Please enter a valid email and password.",
+    };
+  }
+  if (
+    password.length < 8 ||
+    password.length > 128 ||
+    !PASSWORD_HAS_LETTER.test(password) ||
+    !PASSWORD_HAS_NUMBER.test(password)
+  ) {
+    return {
+      success: false,
+      message:
+        "Password must be 8–128 characters and include both a letter and a number.",
     };
   }
 
@@ -236,8 +271,8 @@ export async function sendPasswordResetEmail(email) {
   }
 
   const trimmedEmail = String(email || "").trim().toLowerCase();
-  if (!trimmedEmail) {
-    return { success: false, message: "Enter your email address first." };
+  if (!EMAIL_REGEX.test(trimmedEmail)) {
+    return { success: false, message: "Enter a valid email address first." };
   }
 
   try {
@@ -360,12 +395,13 @@ export async function getFavorites(user) {
 
 export async function addFavoriteRecord(user, book) {
   if (!user) return null;
-  const key = String(book.book_id);
+  const key = sanitizeText(book.book_id, 128);
+  if (!key) return null;
   const record = {
     book_id: key,
-    title: book.title || "",
-    author: book.author || "",
-    cover_url: book.cover_url || "",
+    title: sanitizeText(book.title, 300),
+    author: sanitizeText(book.author, 200),
+    cover_url: sanitizeHttpsUrl(book.cover_url),
     created_at: new Date().toISOString(),
   };
 
@@ -584,7 +620,8 @@ export async function saveBookProgress(
   bookSnapshot
 ) {
   if (!user) return null;
-  const key = String(bookId);
+  const key = sanitizeText(bookId, 128);
+  if (!key) return null;
   const clampedPercent = Math.min(
     100,
     Math.max(0, Math.round(progressPercent * 10) / 10)
@@ -596,12 +633,14 @@ export async function saveBookProgress(
     id: `${user.id}_${key}`,
     user_id: user.id,
     book_id: key,
-    cfi_location: cfiLocation || "",
+    cfi_location: sanitizeText(cfiLocation, 512),
     progress_percent: clampedPercent,
     finished: resolvedFinished,
-    title: bookSnapshot?.title || existingProgress?.title || "",
-    author: bookSnapshot?.author || existingProgress?.author || "",
-    cover_url: bookSnapshot?.cover_url || existingProgress?.cover_url || "",
+    title: sanitizeText(bookSnapshot?.title || existingProgress?.title, 300),
+    author: sanitizeText(bookSnapshot?.author || existingProgress?.author, 200),
+    cover_url: sanitizeHttpsUrl(
+      bookSnapshot?.cover_url || existingProgress?.cover_url
+    ),
     updated_at: new Date().toISOString(),
   };
 

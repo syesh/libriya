@@ -144,7 +144,7 @@ export default function BookDetailSheet({ book, onClose }) {
               <Link
                 href={`/read/${book.id}`}
                 onClick={onClose}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary-container)] px-4 text-sm font-semibold text-white transition-all hover:bg-[var(--color-primary-hover)] active:scale-95"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary-container)] px-4 text-sm font-semibold text-white transition-all hover:bg-[var(--color-primary-hover)] active:scale-95 sm:w-auto sm:flex-1"
               >
                 <BookOpen className="h-4 w-4" aria-hidden="true" />
                 <span>
@@ -165,7 +165,7 @@ export default function BookDetailSheet({ book, onClose }) {
                   })
                 }
                 aria-pressed={isSaved}
-                className={`flex h-11 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-all active:scale-95 ${
+                className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-all active:scale-95 sm:flex-none ${
                   isSaved
                     ? "border-[var(--color-accent-gold)]/50 bg-[var(--color-brass-soft)]/50 text-[var(--color-accent-gold)]"
                     : "border-[var(--color-outline-variant)] bg-[var(--color-surface)] text-[var(--color-primary-scholarly)] hover:bg-[var(--color-paper-container)]"
@@ -183,7 +183,7 @@ export default function BookDetailSheet({ book, onClose }) {
                 type="button"
                 onClick={() => setBookFinished(book.id, !isFinished, bookSnapshot)}
                 aria-pressed={isFinished}
-                className={`flex h-11 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-all active:scale-95 ${
+                className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-all active:scale-95 sm:flex-none ${
                   isFinished
                     ? "border-[var(--color-sage)]/40 bg-[var(--color-sage-soft)] text-[var(--color-sage)]"
                     : "border-[var(--color-outline-variant)] bg-[var(--color-surface)] text-[var(--color-primary-scholarly)] hover:bg-[var(--color-paper-container)]"

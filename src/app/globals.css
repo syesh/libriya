@@ -47,6 +47,11 @@
   color-scheme: light;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--color-paper);
   color: var(--color-ink);

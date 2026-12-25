@@ -242,14 +242,14 @@ function ShelfContent() {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 space-y-10 px-4 py-8 sm:px-6 sm:py-10 lg:px-10"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-10 lg:px-10"
       >
         {/* Editorial "My Shelf" Sanctuary Banner */}
         <section className="overflow-hidden rounded-xl border border-[var(--color-outline-variant)] bg-[var(--color-paper-container-low)]">
           <div className="h-1 w-full bg-[var(--color-accent-gold)]" />
-          <div className="flex flex-col justify-between gap-8 p-6 sm:p-8 lg:flex-row lg:items-center lg:p-10">
+          <div className="flex flex-col justify-between gap-6 p-5 sm:gap-8 sm:p-8 lg:flex-row lg:items-center lg:p-10">
             {/* Left: Serene Editorial Heading */}
-            <div className="max-w-md space-y-2.5">
+            <div className="max-w-md space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-accent-gold)]">
                 <span
                   aria-hidden="true"
@@ -257,7 +257,7 @@ function ShelfContent() {
                 />
                 <span>Personal Reading Desk</span>
               </div>
-              <h1 className="font-serif text-4xl font-semibold tracking-tight text-[var(--color-primary-scholarly)] sm:text-5xl">
+              <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-primary-scholarly)] sm:text-5xl">
                 My Shelf
               </h1>
               <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] sm:text-base">
@@ -312,12 +312,12 @@ function ShelfContent() {
             {/* Clean 3-Tab Shelf Filter Bar: Currently Reading, Bookmarked & Finished */}
             <section
               aria-label="Filter your shelf"
-              className="flex flex-col justify-between gap-4 border-b border-[var(--color-outline-variant)] pb-3 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center sm:border-b sm:border-[var(--color-outline-variant)] sm:pb-3"
             >
               <div
                 role="tablist"
                 aria-label="Shelf views"
-                className="no-scrollbar flex items-center gap-6 overflow-x-auto pb-1 sm:pb-0"
+                className="no-scrollbar flex items-center gap-5 overflow-x-auto border-b border-[var(--color-outline-variant)] sm:gap-6 sm:overflow-visible sm:border-b-0"
               >
                 {tabs.map((tab) => {
                   const selected = activeTab === tab.id;
@@ -330,7 +330,7 @@ function ShelfContent() {
                       aria-controls={`panel-${tab.id}`}
                       type="button"
                       onClick={() => handleSelectTab(tab.id)}
-                      className={`whitespace-nowrap border-b-2 pb-2 text-sm transition-colors sm:-mb-[13px] sm:pb-3 ${
+                      className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm transition-colors sm:-mb-[13px] sm:pb-3 ${
                         selected
                           ? "border-[var(--color-accent-gold)] font-semibold text-[var(--color-primary-scholarly)]"
                           : "border-transparent font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-primary-scholarly)]"
@@ -359,7 +359,7 @@ function ShelfContent() {
                   }}
                   placeholder="Search your shelf..."
                   aria-label="Search books on your shelf"
-                  className="h-9 w-full rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-9 pr-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent-gold)] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-9 pr-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent-gold)] focus:outline-none sm:h-9"
                 />
               </div>
             </section>
@@ -372,7 +372,7 @@ function ShelfContent() {
               aria-label="Books on your shelf"
             >
               {isLoading ? (
-                <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
                   {Array.from({ length: 8 }).map((_, idx) => (
                     <div key={idx} className="animate-pulse space-y-2.5">
                       <div className="aspect-[2/3] w-full rounded-l-sm rounded-r-lg bg-[var(--color-paper-container)]" />
@@ -435,7 +435,7 @@ function ShelfContent() {
                       when you start a new book.
                     </p>
                   )}
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
                     {paginatedBooks.map((book) => (
                       <BookCard
                         key={book.id}
