@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { authenticateUser, setSessionCookie } from "@/lib/server/auth";
+
+export const runtime = "nodejs";
 export async function POST(request) {
     try {
         const body = (await request.json());

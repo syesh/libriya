@@ -37,9 +37,10 @@ export async function fetchGutendexCatalog(options) {
     const cached = getCached(url);
     if (cached)
         return cached;
+    const timeoutMs = options.timeoutMs ?? 8_000;
     const res = await fetch(url, {
         next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(timeoutMs),
         headers: {
             Accept: "application/json",
             "User-Agent": "Mozilla/5.0 (compatible; Libriya/1.0)",

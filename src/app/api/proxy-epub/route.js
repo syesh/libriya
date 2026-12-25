@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isValidBookId } from "@/lib/bookUtils";
+export const runtime = "nodejs";
 export const maxDuration = 30;
 const ALLOWED_ROOT_DOMAINS = [
     "pglaf.org",
@@ -173,7 +174,17 @@ async function raceUrls(urls, timeoutMs) {
     }
 }
 function buildEpubResponse(arrayBuffer) {
-    return new NextResponse(arrayBuffer, {
+    const bytes = new Uint8Array(arrayBuffer);
+    const chunkSize = 64 * 1024;
+    const stream = new ReadableStream({
+        start(controller) {
+            for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+                controller.enqueue(bytes.subarray(offset, offset + chunkSize));
+            }
+            controller.close();
+        },
+    });
+    return new NextResponse(stream, {
         status: 200,
         headers: {
             "Content-Type": "application/epub+zip",

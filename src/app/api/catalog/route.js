@@ -3,6 +3,7 @@ import { fetchGutendexBook, fetchGutendexCatalog } from "@/lib/server/gutendex";
 import { FALLBACK_CLASSICS, queryFallbackCatalog } from "@/lib/fallbackCatalog";
 import { isValidBookId } from "@/lib/bookUtils";
 
+export const runtime = "nodejs";
 export const maxDuration = 20;
 
 const CACHE_HEADERS = {

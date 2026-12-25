@@ -16,11 +16,12 @@ export default async function CatalogPage({ searchParams }) {
     const cacheKey = `/api/catalog?${params.toString()}`;
     let initialCatalog = null;
     try {
-        const data = await fetchGutendexCatalog({ page, search, topic });
+        // Keep SSR timeout short so Vercel page loads never stall if Gutendex throttles cloud IPs
+        const data = await fetchGutendexCatalog({ page, search, topic, timeoutMs: 2500 });
         initialCatalog = { key: cacheKey, data };
     }
     catch {
-        // Graceful fallback: client will retry via /api/catalog
+        // Graceful fallback: client will fetch directly from Gutendex or curated fallback
         initialCatalog = null;
     }
     return <CatalogClient initialCatalog={initialCatalog}/>;

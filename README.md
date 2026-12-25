@@ -41,7 +41,7 @@ Browse 70,000+ free classics from [Project Gutenberg](https://www.gutenberg.org/
 | Styling | Tailwind CSS v4, Lucide Icons |
 | EPUB Engine | `epubjs` |
 | Data Sources | Gutendex API, Project Gutenberg / PGLAF Mirrors |
-| Authentication | Server-side `scrypt` + HMAC-signed `HttpOnly` cookies (optional Supabase schema included) |
+| Authentication | Server-side `scrypt` + HMAC-signed `HttpOnly` cookies |
 
 ---
 
@@ -51,8 +51,6 @@ Browse 70,000+ free classics from [Project Gutenberg](https://www.gutenberg.org/
 ├── next.config.mjs               # Security headers (CSP, COOP, CORP) & image config
 ├── jsconfig.json                 # Path aliases (@/* -> ./src/*)
 ├── eslint.config.mjs             # ESLint (Next.js Core Web Vitals)
-├── supabase/
-│   └── schema.sql                # Optional PostgreSQL schema with RLS policies
 └── src/
     ├── app/
     │   ├── layout.jsx            # Root layout with Providers & ErrorBoundary
@@ -121,9 +119,7 @@ Copy `.env.example` to `.env.local` (or configure in Vercel Project Settings):
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `AUTH_SECRET` | Recommended in production | Random 64-character hex string used to sign session cookies (`openssl rand -hex 32`) |
-| `NEXT_PUBLIC_SUPABASE_URL` | Optional | Supabase project URL if using Supabase OAuth/database sync |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Supabase anonymous key |
+| `AUTH_SECRET` | Required in production | Random 64-character hex string used to sign session cookies (`openssl rand -hex 32`) |
 
 ---
 
