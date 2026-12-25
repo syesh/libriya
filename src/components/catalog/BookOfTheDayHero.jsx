@@ -85,7 +85,7 @@ export default function BookOfTheDayHero({ book }) {
               ) : (
                 <Bookmark className="h-[18px] w-[18px]" aria-hidden="true" />
               )}
-              <span>{isFav ? "Saved on Shelf" : "Save to Shelf"}</span>
+              <span>{isFav ? "Bookmarked" : "Bookmark"}</span>
             </button>
           </div>
         </div>

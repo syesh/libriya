@@ -176,7 +176,7 @@ export default function BookDetailSheet({ book, onClose }) {
                 ) : (
                   <Bookmark className="h-4 w-4" aria-hidden="true" />
                 )}
-                <span>{isSaved ? "On Shelf" : "Save"}</span>
+                <span>{isSaved ? "Bookmarked" : "Bookmark"}</span>
               </button>
 
               <button

@@ -4,6 +4,7 @@ import {
 } from "@/lib/supabase/client";
 
 export const LOCAL_STORAGE_KEY = "libriya_guest_data_v1";
+export const MAX_CURRENTLY_READING = 8; // 4 columns x 2 rows rolling shelf cap
 
 export const DEFAULT_READER_SETTINGS = {
   theme: "light",
@@ -304,22 +305,96 @@ function writeUserFavorites(userId, favorites) {
 
 export async function getFavorites(user) {
   if (!user) return [];
-  return readUserFavorites(user.id);
+  const localList = readUserFavorites(user.id);
+
+  if (!isSupabaseConfigured()) return localList;
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return localList;
+
+  try {
+    const { data, error } = await supabase
+      .from("bookmarked_books")
+      .select("user_id, book_id, title, author, cover_url, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error || !Array.isArray(data)) {
+      return localList;
+    }
+
+    const byId = new Map();
+    for (const item of localList) {
+      if (item && item.book_id) {
+        byId.set(String(item.book_id), {
+          ...item,
+          book_id: String(item.book_id),
+        });
+      }
+    }
+    for (const row of data) {
+      const key = String(row.book_id);
+      const local = byId.get(key);
+      if (
+        !local ||
+        String(row.created_at || "") >= String(local.created_at || "")
+      ) {
+        byId.set(key, {
+          book_id: key,
+          title: row.title || local?.title || "",
+          author: row.author || local?.author || "",
+          cover_url: row.cover_url || local?.cover_url || "",
+          created_at: row.created_at || new Date().toISOString(),
+        });
+      }
+    }
+
+    const merged = Array.from(byId.values()).sort((a, b) =>
+      String(b.created_at || "").localeCompare(String(a.created_at || ""))
+    );
+    writeUserFavorites(user.id, merged);
+    return merged;
+  } catch {
+    return localList;
+  }
 }
 
 export async function addFavoriteRecord(user, book) {
   if (!user) return null;
   const key = String(book.book_id);
   const record = {
-    ...book,
     book_id: key,
+    title: book.title || "",
+    author: book.author || "",
+    cover_url: book.cover_url || "",
     created_at: new Date().toISOString(),
   };
 
-  const existing = readUserFavorites(user.id);
-  if (!existing.some((f) => String(f.book_id) === key)) {
-    writeUserFavorites(user.id, [record, ...existing]);
+  const existing = readUserFavorites(user.id).filter(
+    (f) => String(f.book_id) !== key
+  );
+  writeUserFavorites(user.id, [record, ...existing]);
+
+  const supabase = getSupabaseBrowserClient();
+  if (supabase) {
+    supabase
+      .from("bookmarked_books")
+      .upsert(
+        {
+          user_id: user.id,
+          book_id: key,
+          title: record.title,
+          author: record.author,
+          cover_url: record.cover_url,
+          created_at: record.created_at,
+        },
+        { onConflict: "user_id,book_id" }
+      )
+      .then(() => {})
+      .catch(() => {
+        // Optional cloud table may not be created yet; local cache already saved
+      });
   }
+
   return record;
 }
 
@@ -331,6 +406,19 @@ export async function removeFavoriteRecord(user, bookId) {
     user.id,
     existing.filter((f) => String(f.book_id) !== key)
   );
+
+  const supabase = getSupabaseBrowserClient();
+  if (supabase) {
+    supabase
+      .from("bookmarked_books")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("book_id", key)
+      .then(() => {})
+      .catch(() => {
+        // ignore if table not created yet
+      });
+  }
 }
 
 // --- READING PROGRESS (Supabase Cloud Sync + Per-User Local Cache) ---
@@ -365,13 +453,82 @@ function writeLocalProgressMap(user, map) {
   }
 }
 
+function isFinishedProgress(record) {
+  return (
+    Boolean(record?.finished) || (Number(record?.progress_percent) || 0) >= 95
+  );
+}
+
+/**
+ * Enforces the 4x2 (8-book) rolling cap on Currently Reading entries.
+ * Keeps the most recently updated unfinished books and discards older ones.
+ * Finished books are never discarded.
+ */
+export function pruneCurrentlyReadingMap(
+  progressMap,
+  limit = MAX_CURRENTLY_READING
+) {
+  const source = progressMap && typeof progressMap === "object" ? progressMap : {};
+  const activeEntries = [];
+  const nextMap = {};
+
+  for (const [key, value] of Object.entries(source)) {
+    if (!key || !value || typeof value !== "object") continue;
+    const bookId = String(value.book_id ?? key);
+    if (isFinishedProgress(value)) {
+      nextMap[bookId] = { ...value, book_id: bookId };
+    } else {
+      activeEntries.push({ bookId, record: { ...value, book_id: bookId } });
+    }
+  }
+
+  activeEntries.sort((a, b) => {
+    const cmp = String(b.record.updated_at || "").localeCompare(
+      String(a.record.updated_at || "")
+    );
+    if (cmp !== 0) return cmp;
+    return b.bookId.localeCompare(a.bookId);
+  });
+
+  const kept = activeEntries.slice(0, limit);
+  const evicted = activeEntries.slice(limit);
+
+  for (const entry of kept) {
+    nextMap[entry.bookId] = entry.record;
+  }
+
+  return {
+    map: nextMap,
+    evictedIds: evicted.map((entry) => entry.bookId),
+  };
+}
+
+function deleteEvictedProgressFromCloud(user, evictedIds) {
+  if (!user || !Array.isArray(evictedIds) || evictedIds.length === 0) return;
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return;
+  supabase
+    .from("reading_progress")
+    .delete()
+    .eq("user_id", user.id)
+    .in("book_id", evictedIds)
+    .then(() => {})
+    .catch(() => {
+      // ignore if table not created yet
+    });
+}
+
 export async function getAllProgress(user) {
   if (!user) return {};
-  const localMap = readLocalProgressMap(user);
+  const localRaw = readLocalProgressMap(user);
+  const localPruned = pruneCurrentlyReadingMap(localRaw);
+  if (localPruned.evictedIds.length > 0) {
+    writeLocalProgressMap(user, localPruned.map);
+  }
 
-  if (!isSupabaseConfigured()) return localMap;
+  if (!isSupabaseConfigured()) return localPruned.map;
   const supabase = getSupabaseBrowserClient();
-  if (!supabase) return localMap;
+  if (!supabase) return localPruned.map;
 
   try {
     const { data, error } = await supabase
@@ -382,10 +539,10 @@ export async function getAllProgress(user) {
       .eq("user_id", user.id);
 
     if (error || !Array.isArray(data)) {
-      return localMap;
+      return localPruned.map;
     }
 
-    const merged = { ...localMap };
+    const merged = { ...localPruned.map };
     for (const row of data) {
       const key = String(row.book_id);
       const local = merged[key];
@@ -408,10 +565,12 @@ export async function getAllProgress(user) {
       }
     }
 
-    writeLocalProgressMap(user, merged);
-    return merged;
+    const { map: pruned, evictedIds } = pruneCurrentlyReadingMap(merged);
+    writeLocalProgressMap(user, pruned);
+    deleteEvictedProgressFromCloud(user, evictedIds);
+    return pruned;
   } catch {
-    return localMap;
+    return localPruned.map;
   }
 }
 
@@ -448,7 +607,9 @@ export async function saveBookProgress(
 
   const map = readLocalProgressMap(user);
   map[key] = record;
-  writeLocalProgressMap(user, map);
+  const { map: pruned, evictedIds } = pruneCurrentlyReadingMap(map);
+  writeLocalProgressMap(user, pruned);
+  deleteEvictedProgressFromCloud(user, evictedIds);
 
   const supabase = getSupabaseBrowserClient();
   if (supabase) {

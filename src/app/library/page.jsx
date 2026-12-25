@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, Lock, LogIn, Search } from "lucide-react";
+import { Bookmark, BookOpen, CheckCircle2, Lock, LogIn, Search } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BookCard from "@/components/BookCard";
@@ -18,6 +18,7 @@ import {
   getCoverUrl,
   isCleanEnglishBook,
 } from "@/lib/bookUtils";
+import { MAX_CURRENTLY_READING } from "@/lib/storage";
 
 function ShelfContent() {
   const { user, loading: authLoading, openAuthModal } = useAuth();
@@ -84,9 +85,11 @@ function ShelfContent() {
     missingIdsKey && metaState.idsKey !== missingIdsKey
   );
 
-  // Build Currently Reading & Finished lists (strictly for signed-in users & clean English books)
-  const { readingBooks, finishedBooks } = useMemo(() => {
-    if (!user) return { readingBooks: [], finishedBooks: [] };
+  // Build Currently Reading (capped at 4x2 = 8), Bookmarked, & Finished lists
+  const { readingBooks, bookmarkedBooks, finishedBooks } = useMemo(() => {
+    if (!user) {
+      return { readingBooks: [], bookmarkedBooks: [], finishedBooks: [] };
+    }
 
     const reading = [];
     const finished = [];
@@ -134,10 +137,59 @@ function ShelfContent() {
     reading.sort((a, b) => (b._sortDate || "").localeCompare(a._sortDate || ""));
     finished.sort((a, b) => (b._sortDate || "").localeCompare(a._sortDate || ""));
 
-    return { readingBooks: reading, finishedBooks: finished };
+    const bookmarked = [];
+    const seenBookmarked = new Set();
+    for (const fav of favorites || []) {
+      if (!fav || !fav.book_id) continue;
+      const id = String(fav.book_id);
+      if (seenBookmarked.has(id)) continue;
+      const meta = bookMetadataMap[id];
+      const progMatch = progressMap?.[id];
+      const title =
+        fav.title || meta?.title || progMatch?.title || `Book #${id}`;
+
+      if (!isCleanEnglishBook({ id, title, languages: ["en"] })) continue;
+
+      seenBookmarked.add(id);
+      const coverUrl =
+        fav.cover_url ||
+        (meta ? getCoverUrl(meta) : "") ||
+        progMatch?.cover_url ||
+        "";
+      const authorStr =
+        fav.author ||
+        (meta ? formatAuthors(meta.authors) : "") ||
+        progMatch?.author ||
+        "Classic Author";
+
+      bookmarked.push({
+        id,
+        title,
+        authors: meta?.authors?.length ? meta.authors : [{ name: authorStr }],
+        subjects: meta?.subjects || [],
+        bookshelves: meta?.bookshelves || [],
+        formats: coverUrl ? { "image/jpeg": coverUrl } : {},
+        _sortDate: fav.created_at || "",
+      });
+    }
+
+    bookmarked.sort((a, b) =>
+      (b._sortDate || "").localeCompare(a._sortDate || "")
+    );
+
+    return {
+      readingBooks: reading.slice(0, MAX_CURRENTLY_READING),
+      bookmarkedBooks: bookmarked,
+      finishedBooks: finished,
+    };
   }, [user, progressMap, favorites, bookMetadataMap]);
 
-  const activeList = activeTab === "finished" ? finishedBooks : readingBooks;
+  const activeList =
+    activeTab === "bookmarked"
+      ? bookmarkedBooks
+      : activeTab === "finished"
+      ? finishedBooks
+      : readingBooks;
 
   const q = filterQuery.trim().toLowerCase();
   const filteredBooks = useMemo(() => {
@@ -162,8 +214,21 @@ function ShelfContent() {
   const isLoading = authLoading || libraryLoading || metaLoading;
 
   const tabs = [
-    { id: "reading", label: "Currently Reading", count: readingBooks.length },
-    { id: "finished", label: "Finished", count: finishedBooks.length },
+    {
+      id: "reading",
+      label: "Currently Reading",
+      badge: `${readingBooks.length}/${MAX_CURRENTLY_READING}`,
+    },
+    {
+      id: "bookmarked",
+      label: "Bookmarked",
+      badge: String(bookmarkedBooks.length),
+    },
+    {
+      id: "finished",
+      label: "Finished",
+      badge: String(finishedBooks.length),
+    },
   ];
 
   const handleSelectTab = (tabId) => {
@@ -197,8 +262,8 @@ function ShelfContent() {
               </h1>
               <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] sm:text-base">
                 {user
-                  ? `Signed in as @${user.username} — track what you are reading and the books you have completed.`
-                  : "Sign in to keep track of your Currently Reading and Finished books."}
+                  ? `Signed in as @${user.username} — organize what you are currently reading, bookmarked for later, and finished.`
+                  : "Sign in to access your Currently Reading, Bookmarked, and Finished books."}
               </p>
             </div>
 
@@ -220,9 +285,9 @@ function ShelfContent() {
               Sign In to Open Your Shelf
             </h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[var(--color-ink-muted)]">
-              <strong>Currently Reading</strong>, <strong>Finished</strong>, and
-              your daily reading goal are available once you sign in to your
-              Libriya account.
+              <strong>Currently Reading</strong>, <strong>Bookmarked</strong>,{" "}
+              <strong>Finished</strong>, and your daily reading goal are
+              available once you sign in to your Libriya account.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
@@ -244,7 +309,7 @@ function ShelfContent() {
           </section>
         ) : (
           <>
-            {/* Clean 2-Tab Shelf Filter Bar: Currently Reading & Finished */}
+            {/* Clean 3-Tab Shelf Filter Bar: Currently Reading, Bookmarked & Finished */}
             <section
               aria-label="Filter your shelf"
               className="flex flex-col justify-between gap-4 border-b border-[var(--color-outline-variant)] pb-3 sm:flex-row sm:items-center"
@@ -273,7 +338,7 @@ function ShelfContent() {
                     >
                       <span>{tab.label}</span>
                       <span className="ml-1.5 text-xs font-normal text-[var(--color-ink-muted)]">
-                        ({tab.count})
+                        ({tab.badge})
                       </span>
                     </button>
                   );
@@ -323,6 +388,11 @@ function ShelfContent() {
                       className="mx-auto mb-3 h-10 w-10 text-[var(--color-ink-muted)] opacity-50"
                       aria-hidden="true"
                     />
+                  ) : activeTab === "bookmarked" ? (
+                    <Bookmark
+                      className="mx-auto mb-3 h-10 w-10 text-[var(--color-ink-muted)] opacity-50"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <BookOpen
                       className="mx-auto mb-3 h-10 w-10 text-[var(--color-ink-muted)] opacity-50"
@@ -334,6 +404,8 @@ function ShelfContent() {
                       ? "No books match your search"
                       : activeTab === "finished"
                       ? "No finished books yet"
+                      : activeTab === "bookmarked"
+                      ? "No bookmarked books yet"
                       : "No books currently in progress"}
                   </h2>
                   <p className="mx-auto mt-1.5 max-w-sm text-sm text-[var(--color-ink-muted)]">
@@ -341,7 +413,9 @@ function ShelfContent() {
                       ? "Try clearing your search or switching tabs."
                       : activeTab === "finished"
                       ? "Mark books finished inside the reader or book details to see completed titles here."
-                      : "Open any book from Discover to start reading — your progress will appear here automatically."}
+                      : activeTab === "bookmarked"
+                      ? "Tap the bookmark icon on any book cover in Discover to save titles here for later."
+                      : "Open any book from Discover to start reading — up to 8 recent titles are kept here automatically."}
                   </p>
                   {!q && (
                     <Link
@@ -354,13 +428,20 @@ function ShelfContent() {
                 </div>
               ) : (
                 <>
+                  {activeTab === "reading" && !q && (
+                    <p className="mb-5 text-xs text-[var(--color-ink-muted)]">
+                      Holds your {MAX_CURRENTLY_READING} most recent active
+                      reads. Older unfinished titles are automatically retired
+                      when you start a new book.
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
                     {paginatedBooks.map((book) => (
                       <BookCard
                         key={book.id}
                         book={book}
                         onSelectDetails={setSelectedBook}
-                        showProgressBar
+                        showProgressBar={activeTab === "reading"}
                       />
                     ))}
                   </div>

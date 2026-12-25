@@ -17,10 +17,15 @@ export default function Header() {
   const searchInputRef = useRef(null);
 
   const { user, openAuthModal } = useAuth();
-  const { progressMap } = useLibrary();
+  const { progressMap, favorites } = useLibrary();
   const { resolvedTheme, toggleTheme } = useTheme();
 
-  const libraryCount = user ? Object.keys(progressMap || {}).length : 0;
+  const libraryCount = user
+    ? new Set([
+        ...Object.keys(progressMap || {}),
+        ...(favorites || []).map((f) => String(f.book_id)),
+      ]).size
+    : 0;
 
   const urlSearch = searchParams.get("search") || "";
   const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);

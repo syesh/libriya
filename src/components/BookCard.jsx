@@ -77,10 +77,10 @@ const BookCard = memo(function BookCard({
             aria-pressed={isSaved}
             aria-label={
               isSaved
-                ? `Remove ${book.title} from My Shelf`
-                : `Save ${book.title} to My Shelf`
+                ? `Remove ${book.title} from Bookmarked`
+                : `Bookmark ${book.title}`
             }
-            title={isSaved ? "Saved on My Shelf" : "Save to My Shelf"}
+            title={isSaved ? "Bookmarked" : "Bookmark"}
             className={`flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm shadow-sm transition-all duration-150 active:scale-95 ${
               isSaved
                 ? "border-[var(--color-accent-gold)]/40 bg-[var(--color-surface)]/95 text-[var(--color-accent-gold)]"

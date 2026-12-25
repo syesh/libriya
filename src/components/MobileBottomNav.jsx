@@ -10,8 +10,13 @@ export default function MobileBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, openAuthModal } = useAuth();
-  const { progressMap } = useLibrary();
-  const shelfCount = user ? Object.keys(progressMap || {}).length : 0;
+  const { progressMap, favorites } = useLibrary();
+  const shelfCount = user
+    ? new Set([
+        ...Object.keys(progressMap || {}),
+        ...(favorites || []).map((f) => String(f.book_id)),
+      ]).size
+    : 0;
 
   // Hide on immersive reader route
   if (pathname?.startsWith("/read/")) return null;

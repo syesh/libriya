@@ -21,6 +21,7 @@ import {
   getReadingStats,
   getStatsStorageKey,
   LOCAL_STORAGE_KEY,
+  pruneCurrentlyReadingMap,
   removeFavoriteRecord,
   saveBookProgress,
   saveBookmarksList,
@@ -136,52 +137,23 @@ export function LibraryProvider({ children }) {
       try {
         if (currentlySaved) {
           await removeFavoriteRecord(user, key);
-          const existingProg = progressMap[key];
-          if (
-            existingProg &&
-            !existingProg.finished &&
-            (existingProg.progress_percent || 0) === 0
-          ) {
-            await clearBookProgress(user, key);
-            setProgressMap((prev) => {
-              const next = { ...prev };
-              delete next[key];
-              return next;
-            });
-          }
-          showToast(`Removed "${book.title}" from My Shelf`, "info");
+          showToast(`Removed "${book.title}" from Bookmarked`, "info");
           return false;
         } else {
           const saved = await addFavoriteRecord(user, { ...book, book_id: key });
           setFavorites((prev) =>
             prev.map((f) => (String(f.book_id) === key ? saved : f))
           );
-          if (!progressMap[key]) {
-            const initialProg = await saveBookProgress(
-              user,
-              key,
-              "",
-              0,
-              false,
-              null,
-              {
-                title: book.title,
-                author: book.author,
-                cover_url: book.cover_url,
-              }
-            );
-            setProgressMap((prev) => ({ ...prev, [key]: initialProg }));
-          }
-          showToast(`Saved "${book.title}" to My Shelf`, "success");
+          showToast(`Bookmarked "${book.title}"`, "success");
           return true;
         }
       } catch {
         setFavorites(previousSaved);
-        showToast("Could not update My Shelf. Please try again.", "error");
+        showToast("Could not update Bookmarked shelf. Please try again.", "error");
         return currentlySaved;
       }
     },
-    [favoriteIds, favorites, progressMap, user, showToast, openAuthModal]
+    [favoriteIds, favorites, user, showToast, openAuthModal]
   );
 
   const updateProgress = useCallback(
@@ -198,7 +170,9 @@ export function LibraryProvider({ children }) {
         existing,
         bookSnapshot
       );
-      setProgressMap((prev) => ({ ...prev, [key]: saved }));
+      if (saved) {
+        setProgressMap((prev) => pruneCurrentlyReadingMap({ ...prev, [key]: saved }).map);
+      }
     },
     [user, progressMap]
   );
