@@ -117,7 +117,7 @@ export default function AuthModal() {
             @{user.username}
           </p>
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-            Your favorites, bookmarks, notes, and reading progress are saved under this account.
+            Your shelf, margin notes, and reading progress are saved under this account.
           </p>
 
           {/* 3-State App Appearance Control */}
@@ -156,7 +156,7 @@ export default function AuthModal() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-primary-container)] py-2.5 text-xs font-bold text-white hover:opacity-90 transition-opacity"
             >
               <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Go to My Library</span>
+              <span>Go to My Shelf</span>
             </Link>
 
             <button

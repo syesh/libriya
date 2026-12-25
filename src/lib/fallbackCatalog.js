@@ -9,8 +9,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 72400,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1342/pg1342.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1342/pg1342.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1342/pg1342.epub",
     },
   },
   {
@@ -22,8 +22,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 68900,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/84/pg84.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/84/pg84.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/84/pg84.epub",
     },
   },
   {
@@ -35,8 +35,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 54200,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/2701/pg2701.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/2701/pg2701.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/2701/pg2701.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/2701/pg2701.epub",
     },
   },
   {
@@ -48,8 +48,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 51800,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1513/pg1513.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1513/pg1513.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1513/pg1513.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1513/pg1513.epub",
     },
   },
   {
@@ -61,8 +61,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 49500,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/11/pg11.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/11/pg11.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/11/pg11.epub",
     },
   },
   {
@@ -74,8 +74,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 46100,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1661/pg1661.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1661/pg1661.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1661/pg1661.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1661/pg1661.epub",
     },
   },
   {
@@ -87,8 +87,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 43800,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/345/pg345.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/345/pg345.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/345/pg345.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/345/pg345.epub",
     },
   },
   {
@@ -100,8 +100,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 41200,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/98/pg98.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/98/pg98.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/98/pg98.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/98/pg98.epub",
     },
   },
   {
@@ -113,8 +113,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 39400,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/174/pg174.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/174/pg174.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/174/pg174.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/174/pg174.epub",
     },
   },
   {
@@ -126,8 +126,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 38700,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/64317/pg64317.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/64317/pg64317.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/64317/pg64317.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/64317/pg64317.epub",
     },
   },
   {
@@ -139,8 +139,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 36500,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1260/pg1260.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1260/pg1260.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1260/pg1260.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1260/pg1260.epub",
     },
   },
   {
@@ -152,8 +152,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 34200,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/768/pg768.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/768/pg768.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/768/pg768.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/768/pg768.epub",
     },
   },
   {
@@ -165,8 +165,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 33900,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/2554/pg2554.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/2554/pg2554.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/2554/pg2554.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/2554/pg2554.epub",
     },
   },
   {
@@ -178,8 +178,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 32600,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/132/pg132.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/132/pg132.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/132/pg132.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/132/pg132.epub",
     },
   },
   {
@@ -191,8 +191,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 31100,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/2680/pg2680.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/2680/pg2680.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/2680/pg2680.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/2680/pg2680.epub",
     },
   },
   {
@@ -204,8 +204,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 29800,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1497/pg1497.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1497/pg1497.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1497/pg1497.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1497/pg1497.epub",
     },
   },
   {
@@ -217,8 +217,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 28400,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1228/pg1228.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1228/pg1228.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1228/pg1228.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1228/pg1228.epub",
     },
   },
   {
@@ -230,8 +230,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 27900,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/1727/pg1727.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/1727/pg1727.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/1727/pg1727.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/1727/pg1727.epub",
     },
   },
   {
@@ -243,8 +243,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 26500,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/100/pg100.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/100/pg100.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/100/pg100.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/100/pg100.epub",
     },
   },
   {
@@ -256,8 +256,8 @@ export const FALLBACK_CLASSICS = [
     languages: ["en"],
     download_count: 25100,
     formats: {
-      "image/jpeg": "https://gutenberg.pglaf.org/cache/epub/35/pg35.cover.medium.jpg",
-      "application/epub+zip": "https://gutenberg.pglaf.org/cache/epub/35/pg35.epub",
+      "image/jpeg": "https://www.gutenberg.org/cache/epub/35/pg35.cover.medium.jpg",
+      "application/epub+zip": "https://www.gutenberg.org/cache/epub/35/pg35.epub",
     },
   },
 ];

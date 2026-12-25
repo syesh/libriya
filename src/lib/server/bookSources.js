@@ -1,5 +1,9 @@
 import { fetchGutendexBook, fetchGutendexCatalog } from "./gutendex";
-import { parseBookKey } from "@/lib/bookUtils";
+import {
+  CATALOG_PAGE_SIZE,
+  isCleanEnglishBook,
+  parseBookKey,
+} from "@/lib/bookUtils";
 
 const TTL_MS = 15 * 60 * 1000;
 const MAX_CACHE = 120;
@@ -23,30 +27,27 @@ function setCached(key, value) {
   sourceCache.set(key, { value, expiresAt: Date.now() + TTL_MS });
 }
 
-// Verified public-library / university public-domain collections on Internet Archive (100% legal, curated)
+// Verified institutional library collections on Internet Archive (100% legal, curated)
 const VERIFIED_IA_COLLECTIONS =
   "(americana OR bostonpubliclibrary OR nypl OR toronto OR library_of_congress OR biodiversity OR university_of_california_libraries)";
 
-const LANG_TO_IA = {
-  en: "eng OR English",
-  fr: "fre OR French",
-  de: "ger OR German",
-  es: "spa OR Spanish",
-};
+const IA_QUALITY_EXCLUSIONS =
+  "-title:(dictionary OR romanized OR vocabulary OR glossary OR lexicon OR almanac OR catalogue OR directory OR proceedings OR bulletin OR bibliography OR census OR grammar OR primer OR annual)";
 
 function sanitizeLuceneTerm(str) {
   return str.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, " ").trim().slice(0, 120);
 }
 
-function normalizeIaLanguage(raw) {
-  const first = Array.isArray(raw) ? raw[0] : raw;
-  if (!first) return ["en"];
-  const lower = String(first).toLowerCase();
-  if (lower.startsWith("en")) return ["en"];
-  if (lower.startsWith("fr")) return ["fr"];
-  if (lower.startsWith("de") || lower.startsWith("ger")) return ["de"];
-  if (lower.startsWith("es") || lower.startsWith("spa")) return ["es"];
-  return [lower.slice(0, 2)];
+function normalizeIaLanguages(raw) {
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  if (list.length === 0) return ["en"];
+  return list
+    .map((entry) => {
+      const lower = String(entry || "").toLowerCase().trim();
+      if (lower === "eng" || lower === "english" || lower === "en") return "en";
+      return lower;
+    })
+    .filter(Boolean);
 }
 
 function normalizeIaDoc(doc) {
@@ -66,8 +67,8 @@ function normalizeIaDoc(doc) {
     title: doc.title || doc.identifier,
     authors: creators.map((name) => ({ name: String(name) })),
     subjects: subjects.map(String).slice(0, 8),
-    bookshelves: ["Internet Archive Verified Libraries"],
-    languages: normalizeIaLanguage(doc.language),
+    bookshelves: [],
+    languages: normalizeIaLanguages(doc.language),
     download_count: Number(doc.downloads) || 0,
     year: doc.year ? String(doc.year) : undefined,
     source: "archive",
@@ -78,13 +79,29 @@ function normalizeIaDoc(doc) {
   };
 }
 
+function dedupeCleanEnglish(books) {
+  const seen = new Set();
+  const clean = [];
+  for (const book of books) {
+    if (!isCleanEnglishBook(book)) continue;
+    const dedupeKey = `${String(book.title).toLowerCase().replace(/[^a-z0-9]/g, "")}::${String(
+      book.authors?.[0]?.name || ""
+    )
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    clean.push(book);
+  }
+  return clean;
+}
+
 export async function fetchInternetArchiveCatalog({
   page = 1,
   search = "",
   topic = "",
-  languages = "",
   sort = "popular",
-  rows = 24,
+  rows = 32,
   timeoutMs = 8000,
 }) {
   const clauses = [
@@ -92,18 +109,18 @@ export async function fetchInternetArchiveCatalog({
     "format:EPUB",
     "-access-restricted-item:true",
     `collection:${VERIFIED_IA_COLLECTIONS}`,
+    "language:(eng OR English)",
+    IA_QUALITY_EXCLUSIONS,
   ];
 
   const cleanSearch = sanitizeLuceneTerm(search);
   const cleanTopic = sanitizeLuceneTerm(topic);
   if (cleanSearch) {
-    clauses.push(`(title:(${cleanSearch}) OR creator:(${cleanSearch}) OR subject:(${cleanSearch}))`);
+    clauses.push(
+      `(title:(${cleanSearch}) OR creator:(${cleanSearch}) OR subject:(${cleanSearch}))`
+    );
   } else if (cleanTopic) {
     clauses.push(`subject:(${cleanTopic})`);
-  }
-
-  if (languages && LANG_TO_IA[languages]) {
-    clauses.push(`language:(${LANG_TO_IA[languages]})`);
   }
 
   const sortParam =
@@ -152,9 +169,9 @@ export async function fetchInternetArchiveCatalog({
   const json = await res.json();
   const numFound = Number(json?.response?.numFound) || 0;
   const docs = Array.isArray(json?.response?.docs) ? json.response.docs : [];
-  const results = docs
-    .filter((d) => d?.identifier && d?.title)
-    .map(normalizeIaDoc);
+  const results = dedupeCleanEnglish(
+    docs.filter((d) => d?.identifier && d?.title).map(normalizeIaDoc)
+  );
 
   const output = {
     count: numFound,
@@ -171,9 +188,8 @@ export async function fetchOpenLibraryCatalog({
   page = 1,
   search = "",
   topic = "",
-  languages = "",
   sort = "popular",
-  limit = 24,
+  limit = 32,
   timeoutMs = 8000,
 }) {
   const params = new URLSearchParams({
@@ -181,29 +197,17 @@ export async function fetchOpenLibraryCatalog({
     has_fulltext: "true",
     limit: String(limit),
     page: String(page),
-    fields: "key,title,author_name,cover_i,ia,first_publish_year,language,subject,edition_count",
+    fields:
+      "key,title,author_name,cover_i,ia,first_publish_year,language,subject,edition_count",
   });
 
-  const qParts = [];
+  const qParts = ["language:eng"];
   if (search.trim()) {
     qParts.push(search.trim());
   } else if (topic.trim()) {
     qParts.push(`subject:${topic.trim()}`);
   } else {
     qParts.push("subject:classic");
-  }
-  if (languages.trim()) {
-    const olLang =
-      languages === "en"
-        ? "eng"
-        : languages === "fr"
-        ? "fre"
-        : languages === "de"
-        ? "ger"
-        : languages === "es"
-        ? "spa"
-        : languages;
-    qParts.push(`language:${olLang}`);
   }
   params.set("q", qParts.join(" "));
 
@@ -234,12 +238,13 @@ export async function fetchOpenLibraryCatalog({
   const numFound = Number(json?.numFound) || 0;
   const docs = Array.isArray(json?.docs) ? json.docs : [];
 
-  // Only include works that have a verified public Internet Archive identifier for EPUB playback
   const seenIa = new Set();
-  const results = [];
+  const rawResults = [];
   for (const doc of docs) {
     const iaId = Array.isArray(doc.ia)
-      ? doc.ia.find((id) => typeof id === "string" && /^[a-zA-Z0-9._-]{2,120}$/.test(id))
+      ? doc.ia.find(
+          (id) => typeof id === "string" && /^[a-zA-Z0-9._-]{2,120}$/.test(id)
+        )
       : null;
     if (!iaId || seenIa.has(iaId)) continue;
     seenIa.add(iaId);
@@ -248,13 +253,13 @@ export async function fetchOpenLibraryCatalog({
       ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
       : `https://archive.org/services/img/${encodeURIComponent(iaId)}`;
 
-    results.push({
+    rawResults.push({
       id: `ia--${iaId}`,
       title: doc.title || iaId,
       authors: (doc.author_name || []).map((name) => ({ name: String(name) })),
       subjects: (doc.subject || []).slice(0, 8),
-      bookshelves: ["Open Library Public Domain"],
-      languages: normalizeIaLanguage(doc.language),
+      bookshelves: [],
+      languages: normalizeIaLanguages(doc.language),
       download_count: (Number(doc.edition_count) || 1) * 150,
       year: doc.first_publish_year ? String(doc.first_publish_year) : undefined,
       source: "openlibrary",
@@ -264,6 +269,8 @@ export async function fetchOpenLibraryCatalog({
       },
     });
   }
+
+  const results = dedupeCleanEnglish(rawResults);
 
   const output = {
     count: numFound,
@@ -320,66 +327,70 @@ export async function fetchUnifiedBook(rawId) {
   return { ...pgBook, source: "gutenberg" };
 }
 
-/**
- * Federated catalog query across Project Gutenberg, Internet Archive Verified Libraries,
- * and Open Library Public Domain — all 100% free, legal public-domain sources.
- */
-export async function fetchMultiSourceCatalog({
-  page = 1,
-  search = "",
-  topic = "",
-  languages = "",
-  sort = "popular",
-  source = "all",
-  timeoutMs = 8000,
+async function fetchBatchForSource({
+  upstreamPage,
+  search,
+  topic,
+  sort,
+  source,
+  timeoutMs,
 }) {
   if (source === "gutenberg") {
     const data = await fetchGutendexCatalog({
-      page,
+      page: upstreamPage,
       search,
       topic,
-      languages,
+      languages: "en",
       sort,
       timeoutMs,
     });
-    return {
-      ...data,
-      results: (data.results || []).map((b) => ({ ...b, source: "gutenberg" })),
-    };
+    const clean = dedupeCleanEnglish(
+      (data.results || []).map((b) => ({ ...b, source: "gutenberg" }))
+    );
+    return { count: data.count || 0, hasMore: Boolean(data.next), results: clean };
   }
 
   if (source === "archive") {
-    return fetchInternetArchiveCatalog({
-      page,
+    const data = await fetchInternetArchiveCatalog({
+      page: upstreamPage,
       search,
       topic,
-      languages,
       sort,
+      rows: 32,
       timeoutMs,
     });
+    return { count: data.count || 0, hasMore: Boolean(data.next), results: data.results };
   }
 
   if (source === "openlibrary") {
-    return fetchOpenLibraryCatalog({
-      page,
+    const data = await fetchOpenLibraryCatalog({
+      page: upstreamPage,
       search,
       topic,
-      languages,
       sort,
+      limit: 32,
       timeoutMs,
     });
+    return { count: data.count || 0, hasMore: Boolean(data.next), results: data.results };
   }
 
-  // source === "all": Run Gutenberg + Internet Archive Verified Libraries in parallel and interleave!
+  // source === "all": Run English Gutenberg + English Archive Libraries in parallel and interleave
+  const pgTimeout = topic ? Math.min(timeoutMs, 4500) : timeoutMs;
   const [pgRes, iaRes] = await Promise.allSettled([
-    fetchGutendexCatalog({ page, search, topic, languages, sort, timeoutMs }),
-    fetchInternetArchiveCatalog({
-      page,
+    fetchGutendexCatalog({
+      page: upstreamPage,
       search,
       topic,
-      languages,
+      languages: "en",
       sort,
-      rows: 12,
+      timeoutMs: pgTimeout,
+    }),
+    fetchInternetArchiveCatalog({
+      page: upstreamPage,
+      search,
+      topic,
+      sort,
+      rows: 24,
       timeoutMs,
     }),
   ]);
@@ -391,17 +402,17 @@ export async function fetchMultiSourceCatalog({
     throw new Error("All upstream catalog sources failed.");
   }
 
-  const pgBooks = (pgData?.results || []).slice(0, 20).map((b) => ({
-    ...b,
-    source: "gutenberg",
-  }));
+  const pgBooks = dedupeCleanEnglish(
+    (pgData?.results || []).map((b) => ({ ...b, source: "gutenberg" }))
+  );
   const iaBooks = iaData?.results || [];
 
-  // Interleave smoothly (2 Gutenberg, 1 Internet Archive) for a balanced, rich discovery feed
+  // Interleave 3 Gutenberg : 1 Archive so classic literature leads with rich variety
   const merged = [];
   let p = 0;
   let a = 0;
   while (p < pgBooks.length || a < iaBooks.length) {
+    if (p < pgBooks.length) merged.push(pgBooks[p++]);
     if (p < pgBooks.length) merged.push(pgBooks[p++]);
     if (p < pgBooks.length) merged.push(pgBooks[p++]);
     if (a < iaBooks.length) merged.push(iaBooks[a++]);
@@ -409,8 +420,69 @@ export async function fetchMultiSourceCatalog({
 
   return {
     count: (pgData?.count || 0) + (iaData?.count || 0),
-    next: pgData?.next || iaData?.next || null,
+    hasMore: Boolean(pgData?.next || iaData?.next),
+    results: dedupeCleanEnglish(merged),
+  };
+}
+
+/**
+ * Curated English-only federated catalog query returning a consistent
+ * 4-column x 2-row (8 books) page slice with zero duplicates or low-quality entries.
+ */
+export async function fetchMultiSourceCatalog({
+  page = 1,
+  search = "",
+  topic = "",
+  sort = "popular",
+  source = "all",
+  pageSize = CATALOG_PAGE_SIZE,
+  timeoutMs = 8000,
+}) {
+  const BATCH_VIRTUAL_SIZE = 24; // 3 UI pages of 8 books per cached upstream batch
+  const zeroIdxStart = (page - 1) * pageSize;
+  const upstreamPage = Math.floor(zeroIdxStart / BATCH_VIRTUAL_SIZE) + 1;
+  const localOffset = zeroIdxStart % BATCH_VIRTUAL_SIZE;
+
+  const primary = await fetchBatchForSource({
+    upstreamPage,
+    search,
+    topic,
+    sort,
+    source,
+    timeoutMs,
+  });
+
+  let pool = primary.results;
+  let hasMoreUpstream = primary.hasMore;
+
+  // If quality filtering trimmed the batch below localOffset + pageSize, top up quickly from next upstream page
+  if (pool.length < localOffset + pageSize && hasMoreUpstream) {
+    try {
+      const nextBatch = await fetchBatchForSource({
+        upstreamPage: upstreamPage + 1,
+        search,
+        topic,
+        sort,
+        source,
+        timeoutMs: Math.min(timeoutMs, 4000),
+      });
+      pool = dedupeCleanEnglish([...pool, ...nextBatch.results]);
+      hasMoreUpstream = nextBatch.hasMore;
+    } catch {
+      // Use what we have
+    }
+  }
+
+  const slice = pool.slice(localOffset, localOffset + pageSize);
+  const hasNext =
+    pool.length > localOffset + pageSize ||
+    (slice.length === pageSize && hasMoreUpstream);
+
+  return {
+    count: primary.count,
+    pageSize,
+    next: hasNext ? `page=${page + 1}` : null,
     previous: page > 1 ? `page=${page - 1}` : null,
-    results: merged,
+    results: slice,
   };
 }

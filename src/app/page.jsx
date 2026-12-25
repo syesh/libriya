@@ -1,5 +1,6 @@
 import CatalogClient from "@/components/catalog/CatalogClient";
 import { fetchMultiSourceCatalog } from "@/lib/server/bookSources";
+import { CATALOG_PAGE_SIZE } from "@/lib/bookUtils";
 
 export default async function CatalogPage({ searchParams }) {
   const resolved = await searchParams;
@@ -7,18 +8,14 @@ export default async function CatalogPage({ searchParams }) {
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
   const search = resolved.search || "";
   const topic = resolved.topic || "";
-  const languages = resolved.languages || "";
   const sort = resolved.sort || "popular";
   const source = resolved.source || "all";
 
-  const params = new URLSearchParams({ page: String(page) });
+  const params = new URLSearchParams({ page: String(page), v: "2" });
   if (search.trim()) {
     params.set("search", search.trim());
   } else if (topic.trim()) {
     params.set("topic", topic.trim());
-  }
-  if (languages.trim()) {
-    params.set("languages", languages.trim());
   }
   if (sort && sort !== "popular") {
     params.set("sort", sort);
@@ -34,9 +31,9 @@ export default async function CatalogPage({ searchParams }) {
       page,
       search,
       topic,
-      languages,
       sort,
       source,
+      pageSize: CATALOG_PAGE_SIZE,
       timeoutMs: 2500,
     });
     initialCatalog = { key: cacheKey, data };

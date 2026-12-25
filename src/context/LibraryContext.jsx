@@ -26,43 +26,34 @@ import {
   saveBookmarksList,
   saveReadingStats,
 } from "@/lib/storage";
-import { deleteOfflineEpub, listOfflineEpubs } from "@/lib/offlineCache";
 import { useAuth } from "./AuthContext";
 import { useToast } from "./ToastContext";
 
 const LibraryContext = createContext(null);
 
 export function LibraryProvider({ children }) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, openAuthModal } = useAuth();
   const { showToast } = useToast();
 
   const [favorites, setFavorites] = useState([]);
   const [progressMap, setProgressMap] = useState({});
   const [bookmarks, setBookmarks] = useState([]);
   const [readingStats, setReadingStats] = useState(DEFAULT_READING_STATS);
-  const [offlineBooks, setOfflineBooks] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  const refreshOfflineBooks = useCallback(async () => {
-    const list = await listOfflineEpubs();
-    setOfflineBooks(list);
-  }, []);
 
   const refreshLibrary = useCallback(async () => {
     setLoading(true);
     try {
-      const [favs, progress, offline] = await Promise.all([
-        getFavorites(user),
-        getAllProgress(user),
-        listOfflineEpubs(),
+      const [savedBooks, progress] = await Promise.all([
+        user ? getFavorites(user) : Promise.resolve([]),
+        user ? getAllProgress(user) : Promise.resolve({}),
       ]);
-      setFavorites(favs);
+      setFavorites(savedBooks);
       setProgressMap(progress);
       setBookmarks(getAllBookmarks(user));
       setReadingStats(getReadingStats(user));
-      setOfflineBooks(offline);
     } catch (err) {
-      console.error("Failed to load library data:", err);
+      console.error("Failed to load shelf data:", err);
     } finally {
       setLoading(false);
     }
@@ -75,19 +66,17 @@ export function LibraryProvider({ children }) {
     (async () => {
       setLoading(true);
       try {
-        const [favs, progress, offline] = await Promise.all([
-          getFavorites(user),
-          getAllProgress(user),
-          listOfflineEpubs(),
+        const [savedBooks, progress] = await Promise.all([
+          user ? getFavorites(user) : Promise.resolve([]),
+          user ? getAllProgress(user) : Promise.resolve({}),
         ]);
         if (!active) return;
-        setFavorites(favs);
+        setFavorites(savedBooks);
         setProgressMap(progress);
         setBookmarks(getAllBookmarks(user));
         setReadingStats(getReadingStats(user));
-        setOfflineBooks(offline);
       } catch (err) {
-        console.error("Failed to sync library:", err);
+        console.error("Failed to sync shelf:", err);
       } finally {
         if (active) setLoading(false);
       }
@@ -118,28 +107,24 @@ export function LibraryProvider({ children }) {
     [favorites]
   );
 
-  const offlineIds = useMemo(
-    () => new Set(offlineBooks.map((b) => String(b.bookId))),
-    [offlineBooks]
-  );
-
   const isFavorite = useCallback(
     (bookId) => favoriteIds.has(String(bookId)),
     [favoriteIds]
   );
 
-  const isOffline = useCallback(
-    (bookId) => offlineIds.has(String(bookId)),
-    [offlineIds]
-  );
-
   const toggleFavorite = useCallback(
     async (book) => {
-      const key = String(book.book_id);
-      const currentlyFav = favoriteIds.has(key);
-      const previousFavorites = favorites;
+      if (!user) {
+        showToast("Sign in to save books to My Shelf.", "info");
+        openAuthModal("login");
+        return false;
+      }
 
-      if (currentlyFav) {
+      const key = String(book.book_id);
+      const currentlySaved = favoriteIds.has(key);
+      const previousSaved = favorites;
+
+      if (currentlySaved) {
         setFavorites((prev) => prev.filter((f) => String(f.book_id) !== key));
       } else {
         setFavorites((prev) => [
@@ -149,29 +134,59 @@ export function LibraryProvider({ children }) {
       }
 
       try {
-        if (currentlyFav) {
+        if (currentlySaved) {
           await removeFavoriteRecord(user, key);
-          showToast(`Removed "${book.title}" from favorites`, "info");
+          const existingProg = progressMap[key];
+          if (
+            existingProg &&
+            !existingProg.finished &&
+            (existingProg.progress_percent || 0) === 0
+          ) {
+            await clearBookProgress(user, key);
+            setProgressMap((prev) => {
+              const next = { ...prev };
+              delete next[key];
+              return next;
+            });
+          }
+          showToast(`Removed "${book.title}" from My Shelf`, "info");
           return false;
         } else {
           const saved = await addFavoriteRecord(user, { ...book, book_id: key });
           setFavorites((prev) =>
             prev.map((f) => (String(f.book_id) === key ? saved : f))
           );
-          showToast(`Added "${book.title}" to favorites`, "success");
+          if (!progressMap[key]) {
+            const initialProg = await saveBookProgress(
+              user,
+              key,
+              "",
+              0,
+              false,
+              null,
+              {
+                title: book.title,
+                author: book.author,
+                cover_url: book.cover_url,
+              }
+            );
+            setProgressMap((prev) => ({ ...prev, [key]: initialProg }));
+          }
+          showToast(`Saved "${book.title}" to My Shelf`, "success");
           return true;
         }
       } catch {
-        setFavorites(previousFavorites);
-        showToast("Could not update favorites. Please try again.", "error");
-        return currentlyFav;
+        setFavorites(previousSaved);
+        showToast("Could not update My Shelf. Please try again.", "error");
+        return currentlySaved;
       }
     },
-    [favoriteIds, favorites, user, showToast]
+    [favoriteIds, favorites, progressMap, user, showToast, openAuthModal]
   );
 
   const updateProgress = useCallback(
     async (bookId, cfiLocation, progressPercent, finished, bookSnapshot) => {
+      if (!user) return;
       const key = String(bookId);
       const existing = progressMap[key] ?? null;
       const saved = await saveBookProgress(
@@ -190,6 +205,14 @@ export function LibraryProvider({ children }) {
 
   const setBookFinished = useCallback(
     async (bookId, finished, bookSnapshot) => {
+      if (!user) {
+        showToast(
+          "Sign in to track Currently Reading and Finished books.",
+          "info"
+        );
+        openAuthModal("login");
+        return;
+      }
       const key = String(bookId);
       const existing = progressMap[key] ?? null;
       const cfi = existing?.cfi_location || "";
@@ -200,15 +223,16 @@ export function LibraryProvider({ children }) {
         : 0;
       await updateProgress(key, cfi, pct, finished, bookSnapshot);
       showToast(
-        finished ? "Marked as finished!" : "Moved back to currently reading.",
+        finished ? "Marked as finished." : "Moved back to currently reading.",
         "success"
       );
     },
-    [progressMap, updateProgress, showToast]
+    [user, progressMap, updateProgress, showToast, openAuthModal]
   );
 
   const removeProgress = useCallback(
     async (bookId) => {
+      if (!user) return;
       const key = String(bookId);
       await clearBookProgress(user, key);
       setProgressMap((prev) => {
@@ -216,12 +240,12 @@ export function LibraryProvider({ children }) {
         delete next[key];
         return next;
       });
-      showToast("Removed from reading list.", "info");
+      showToast("Removed from My Shelf.", "info");
     },
     [user, showToast]
   );
 
-  // --- Bookmarks & Notes ---
+  // --- Margin Notes & Bookmarks ---
   const addBookmark = useCallback(
     ({ bookId, cfi, chapterTitle = "", progressPercent = 0, note = "" }) => {
       if (!cfi) return null;
@@ -334,16 +358,6 @@ export function LibraryProvider({ children }) {
     [readingStats]
   );
 
-  // --- Offline Management ---
-  const removeOfflineBook = useCallback(
-    async (bookId) => {
-      await deleteOfflineEpub(bookId);
-      await refreshOfflineBooks();
-      showToast("Removed offline copy.", "info");
-    },
-    [refreshOfflineBooks, showToast]
-  );
-
   const value = useMemo(
     () => ({
       favorites,
@@ -354,11 +368,8 @@ export function LibraryProvider({ children }) {
       todayMinutes,
       readingStreak,
       totalMinutesRead,
-      offlineBooks,
-      offlineIds,
       loading,
       isFavorite,
-      isOffline,
       toggleFavorite,
       updateProgress,
       setBookFinished,
@@ -369,8 +380,6 @@ export function LibraryProvider({ children }) {
       getBookBookmarks,
       recordReadingMinute,
       setDailyGoalMinutes,
-      refreshOfflineBooks,
-      removeOfflineBook,
       refreshLibrary,
     }),
     [
@@ -382,11 +391,8 @@ export function LibraryProvider({ children }) {
       todayMinutes,
       readingStreak,
       totalMinutesRead,
-      offlineBooks,
-      offlineIds,
       loading,
       isFavorite,
-      isOffline,
       toggleFavorite,
       updateProgress,
       setBookFinished,
@@ -397,8 +403,6 @@ export function LibraryProvider({ children }) {
       getBookBookmarks,
       recordReadingMinute,
       setDailyGoalMinutes,
-      refreshOfflineBooks,
-      removeOfflineBook,
       refreshLibrary,
     ]
   );

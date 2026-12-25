@@ -3,7 +3,7 @@ export const LOCAL_STORAGE_KEY = "libriya_guest_data_v1";
 export const DEFAULT_READER_SETTINGS = {
   theme: "light",
   fontFamily: "serif",
-  fontSize: 18,
+  fontSize: 19,
   lineHeight: 1.8,
   flowMode: "scrolled",
   hasChosenFlowMode: true,

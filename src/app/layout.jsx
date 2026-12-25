@@ -2,34 +2,40 @@ import Providers from "@/components/Providers";
 import ErrorBoundary from "@/components/ui/ErrorBoundary";
 import "./globals.css";
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
+
 export const metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Libriya | Public Domain Ebook Reader",
+    default: "Libriya — A Quiet Digital Library",
     template: "%s | Libriya",
   },
   description:
-    "A scholarly, mobile-first in-browser EPUB reader for 70,000+ free public domain classics from Project Gutenberg.",
+    "Discover and read curated English classics in a serene, beautifully typeset digital reading room with bookmarks, notes, and offline support.",
   applicationName: "Libriya",
   keywords: [
-    "epub reader",
-    "public domain books",
-    "project gutenberg",
-    "free ebooks",
-    "online book reader",
+    "digital library",
+    "ebook reader",
+    "classic literature",
+    "reading room",
     "libriya",
   ],
   openGraph: {
-    title: "Libriya | Public Domain Ebook Reader",
+    title: "Libriya — A Quiet Digital Library",
     description:
-      "Read 70,000+ free public domain classics directly in your browser with offline support, bookmarks, and customizable typography.",
+      "Read curated English classics in a beautifully typeset reading room with margin notes, bookmarks, and offline support.",
     type: "website",
     siteName: "Libriya",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Libriya | Public Domain Ebook Reader",
+    title: "Libriya — A Quiet Digital Library",
     description:
-      "A distraction-free, mobile-first EPUB reader for public domain literature.",
+      "A calm, beautifully typeset digital reading room for classic English literature.",
   },
   appleWebApp: {
     capable: true,
@@ -43,8 +49,8 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf7f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1116" },
+    { media: "(prefers-color-scheme: light)", color: "#fcf9f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#111318" },
   ],
 };
 
@@ -56,9 +62,20 @@ export default function RootLayout({ children }) {
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
         <script dangerouslySetInnerHTML={{ __html: colorSchemeInitScript }} />
       </head>
-      <body className="flex min-h-dvh flex-col bg-[var(--color-paper)] font-sans text-[var(--color-ink)] selection:bg-[#1a2b3c] selection:text-white">
+      <body className="flex min-h-dvh flex-col bg-[var(--color-paper)] font-sans text-[var(--color-ink)] selection:bg-[var(--color-brass-soft)] selection:text-[var(--color-ink)]">
         <Providers>
           <ErrorBoundary fallbackTitle="Application Error">
             {children}

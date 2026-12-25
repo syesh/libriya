@@ -1,28 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, "Times New Roman", serif;
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
-  /* Adaptive Light/Dark Editorial Palette */
-  --color-paper: light-dark(#faf7f2, #0e1116);
-  --color-paper-dim: light-dark(#e5dfd5, #1f2530);
-  --color-paper-container: light-dark(#f1ece3, #1a202b);
-  --color-paper-container-low: light-dark(#f6f2eb, #141922);
-  --color-paper-card: light-dark(#ffffff, #151a23);
-  --color-surface: light-dark(#ffffff, #151a23);
-  --color-surface-elevated: light-dark(#ffffff, #1c2330);
+  /* Libriya Editorial Library System (Stitch-aligned adaptive Light/Dark) */
+  --color-paper: light-dark(#fcf9f3, #111318);
+  --color-paper-dim: light-dark(#e5e2dc, #1e232c);
+  --color-paper-container: light-dark(#f0eee8, #1a1f28);
+  --color-paper-container-low: light-dark(#f6f3ed, #151921);
+  --color-paper-card: light-dark(#ffffff, #181d25);
+  --color-surface: light-dark(#ffffff, #181d25);
+  --color-surface-elevated: light-dark(#ffffff, #1f2531);
 
-  --color-ink: light-dark(#161a23, #ece8e0);
-  --color-ink-muted: light-dark(#525968, #9aa4b4);
+  --color-ink: light-dark(#1c1c18, #edeae4);
+  --color-ink-muted: light-dark(#52565e, #9ca3b0);
 
-  --color-primary-scholarly: light-dark(#0f1f33, #e6c07b);
-  --color-primary-container: light-dark(#1b314b, #233852);
-  --color-accent-gold: light-dark(#c68b3e, #e4b566);
-  --color-secondary-blue: light-dark(#2f5d84, #7cb4e4);
-  --color-outline-soft: light-dark(#9aa0ad, #4a5568);
-  --color-outline-variant: light-dark(#e2dbd0, #273040);
+  --color-primary-scholarly: light-dark(#002046, #d9e6fa);
+  --color-primary-container: light-dark(#002046, #28466e);
+  --color-primary-hover: light-dark(#1b365d, #355887);
+  --color-accent-gold: light-dark(#865314, #e4b566);
+  --color-brass-soft: light-dark(#ffdcbd, rgba(228, 181, 102, 0.2));
+  --color-secondary-blue: light-dark(#1b365d, #9bc0f0);
+  --color-sage: light-dark(#15503e, #7fd4b7);
+  --color-sage-soft: light-dark(#dff4ea, rgba(42, 98, 79, 0.25));
+  --color-outline-soft: light-dark(#a4a7af, #465063);
+  --color-outline-variant: light-dark(#dcd8ce, #2a3140);
 
   /* Reader Theme Tokens */
   --color-sepia-bg: #f4ecd8;
@@ -45,14 +49,63 @@
 
 body {
   background-color: var(--color-paper);
-  background-image: radial-gradient(
-    ellipse 80% 45% at 50% -10%,
-    light-dark(rgba(198, 139, 62, 0.09), rgba(228, 181, 102, 0.07)),
-    transparent 70%
-  );
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Accessible high-contrast keyboard focus rings across all interactive controls */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary-scholarly);
+  outline-offset: 2px;
+}
+
+/* Tactile Physical Hardcover Shadows (Stitch Editorial Library System) */
+.book-spine-crease {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.17) 0%,
+    rgba(255, 255, 255, 0.22) 3%,
+    rgba(0, 0, 0, 0.06) 6%,
+    transparent 11%
+  );
+}
+
+.book-spine-effect {
+  box-shadow:
+    inset 3px 0 6px rgba(255, 255, 255, 0.35),
+    inset -2px 0 4px rgba(0, 0, 0, 0.14),
+    0 16px 32px -10px light-dark(rgba(0, 32, 70, 0.18), rgba(0, 0, 0, 0.55)),
+    0 4px 10px -4px light-dark(rgba(0, 32, 70, 0.08), rgba(0, 0, 0, 0.3));
+}
+
+.book-card-cover {
+  box-shadow:
+    inset 2px 0 4px rgba(255, 255, 255, 0.28),
+    0 8px 18px -6px light-dark(rgba(0, 32, 70, 0.13), rgba(0, 0, 0, 0.45)),
+    0 2px 6px -2px light-dark(rgba(0, 32, 70, 0.06), rgba(0, 0, 0, 0.25));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .group:hover .book-card-cover,
+  .group:focus-within .book-card-cover {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 2px 0 4px rgba(255, 255, 255, 0.35),
+      0 16px 26px -8px light-dark(rgba(0, 32, 70, 0.2), rgba(0, 0, 0, 0.6)),
+      0 4px 10px -2px light-dark(rgba(0, 32, 70, 0.09), rgba(0, 0, 0, 0.35));
+  }
+}
+
+/* Multi-layered archival book page sheet elevation (Stitch Book Reader) */
+.book-sheet-shadow {
+  box-shadow:
+    0 1px 2px light-dark(rgba(28, 28, 24, 0.05), rgba(0, 0, 0, 0.35)),
+    0 8px 20px light-dark(rgba(28, 28, 24, 0.06), rgba(0, 0, 0, 0.4)),
+    0 24px 48px light-dark(rgba(28, 28, 24, 0.08), rgba(0, 0, 0, 0.5)),
+    inset 0 0 0 1px light-dark(rgba(180, 174, 162, 0.38), rgba(255, 255, 255, 0.07));
 }
 
 /* Native modal dialog top-layer & scroll containment */
@@ -61,7 +114,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(7, 13, 22, 0.65);
+  background: rgba(12, 18, 28, 0.6);
   backdrop-filter: blur(6px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -73,7 +126,7 @@ dialog::backdrop {
   width: 100%;
   max-width: 100%;
   max-height: 88dvh;
-  border-radius: 1.5rem 1.5rem 0 0;
+  border-radius: 1.25rem 1.25rem 0 0;
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
@@ -83,7 +136,7 @@ dialog::backdrop {
     width: calc(100% - 2rem);
     max-width: var(--sheet-max-width, 30rem);
     max-height: 85dvh;
-    border-radius: 1.25rem;
+    border-radius: 1rem;
     padding-bottom: 1.5rem;
   }
 }
@@ -93,7 +146,7 @@ dialog::backdrop {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-/* Custom Scrollbars */
+/* Subtle archival scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -102,14 +155,14 @@ dialog::backdrop {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: light-dark(#cfc7ba, #323c4e);
+  background: light-dark(#cfc9be, #323a4a);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: light-dark(#9c9282, #4b5972);
+  background: light-dark(#9f988c, #4b566c);
 }
 
-/* Hide horizontal scrollbar on mobile pill strips */
+/* Hide horizontal scrollbar on pill strips */
 .no-scrollbar {
   scrollbar-width: none;
 }

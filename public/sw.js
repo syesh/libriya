@@ -1,5 +1,11 @@
-const CACHE_NAME = "libriya-shell-v1";
-const APP_SHELL_URLS = ["/", "/library", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE_NAME = "libriya-shell-v2";
+const APP_SHELL_URLS = [
+  "/",
+  "/library",
+  "/manifest.webmanifest",
+  "/logo.png",
+  "/icons/icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -33,7 +39,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache auth endpoints or EPUB proxy streams in SW cache (EPUBs use IndexedDB)
+  // Never intercept auth endpoints or streaming EPUB proxy responses
   if (
     url.pathname.startsWith("/api/auth") ||
     url.pathname.startsWith("/api/proxy-epub")
@@ -41,10 +47,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static Next.js build assets: cache-first
+  // Static Next.js build assets & brand icons: cache-first
   if (
     url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
+    url.pathname.startsWith("/icons/") ||
+    url.pathname === "/logo.png"
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -61,7 +68,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Page navigations & catalog API: network-first with cache fallback for offline reading
+  // Page navigations & catalog API: network-first with cache fallback
   if (request.mode === "navigate" || url.pathname.startsWith("/api/catalog")) {
     event.respondWith(
       fetch(request)

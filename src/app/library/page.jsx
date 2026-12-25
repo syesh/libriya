@@ -2,53 +2,47 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Bookmark,
-  BookOpen,
-  BookmarkCheck,
-  CheckCircle2,
-  CloudCheck,
-  Heart,
-  LogIn,
-  RotateCcw,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { BookOpen, CheckCircle2, Lock, LogIn, Search } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import BookCover from "@/components/ui/BookCover";
+import BookCard from "@/components/BookCard";
+import BookDetailSheet from "@/components/catalog/BookDetailSheet";
+import PaginationBar from "@/components/catalog/PaginationBar";
 import ReadingStatsCard from "@/components/library/ReadingStatsCard";
 import ErrorBoundary from "@/components/ui/ErrorBoundary";
 import { useAuth } from "@/context/AuthContext";
 import { useLibrary } from "@/context/LibraryContext";
-import { formatAuthors, getCoverUrl } from "@/lib/bookUtils";
+import {
+  CATALOG_PAGE_SIZE,
+  formatAuthors,
+  getCoverUrl,
+  isCleanEnglishBook,
+} from "@/lib/bookUtils";
 
-function LibraryContent() {
-  const { user, openAuthModal } = useAuth();
+function ShelfContent() {
+  const { user, loading: authLoading, openAuthModal } = useAuth();
   const {
     favorites,
     progressMap,
-    offlineBooks,
     loading: libraryLoading,
-    toggleFavorite,
-    setBookFinished,
-    removeProgress,
-    removeOfflineBook,
-    getBookBookmarks,
   } = useLibrary();
 
-  const [activeTab, setActiveTab] = useState("favorites");
+  const [activeTab, setActiveTab] = useState("reading");
   const [filterQuery, setFilterQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [selectedBook, setSelectedBook] = useState(null);
   const [metaState, setMetaState] = useState({ idsKey: "", map: {} });
 
-  // Only fetch numeric Gutenberg metadata for legacy progress items missing a snapshot
+  // Fetch metadata for legacy numeric progress entries lacking title snapshots
   const missingMetaIds = useMemo(
     () =>
-      Object.values(progressMap)
-        .filter((p) => p && /^\d+$/.test(String(p.book_id)) && !p.title)
-        .map((p) => Number(p.book_id))
-        .sort((a, b) => a - b),
-    [progressMap]
+      user
+        ? Object.values(progressMap)
+            .filter((p) => p && /^\d+$/.test(String(p.book_id)) && !p.title)
+            .map((p) => Number(p.book_id))
+            .sort((a, b) => a - b)
+        : [],
+    [user, progressMap]
   );
 
   const missingIdsKey = missingMetaIds.join(",");
@@ -73,7 +67,7 @@ function LibraryContent() {
       .then((data) => {
         const nextMap = {};
         for (const book of data.results || []) {
-          nextMap[book.id] = book;
+          nextMap[String(book.id)] = book;
         }
         setMetaState({ idsKey: missingIdsKey, map: nextMap });
       })
@@ -90,82 +84,92 @@ function LibraryContent() {
     missingIdsKey && metaState.idsKey !== missingIdsKey
   );
 
-  const { readingItems, finishedItems } = useMemo(() => {
+  // Build Currently Reading & Finished lists (strictly for signed-in users & clean English books)
+  const { readingBooks, finishedBooks } = useMemo(() => {
+    if (!user) return { readingBooks: [], finishedBooks: [] };
+
     const reading = [];
     const finished = [];
 
-    for (const prog of Object.values(progressMap)) {
+    for (const prog of Object.values(progressMap || {})) {
       if (!prog || !prog.book_id) continue;
-      const bookId = String(prog.book_id);
-      const meta = bookMetadataMap[bookId];
-      const favMatch = favorites.find((f) => String(f.book_id) === bookId);
-      const offMatch = offlineBooks.find((o) => String(o.bookId) === bookId);
+      const id = String(prog.book_id);
+      const meta = bookMetadataMap[id];
+      const savedMatch = favorites.find((f) => String(f.book_id) === id);
+      const title =
+        prog.title || meta?.title || savedMatch?.title || `Book #${id}`;
 
-      const item = {
-        bookId,
-        title:
-          prog.title ||
-          meta?.title ||
-          favMatch?.title ||
-          offMatch?.title ||
-          `Book #${bookId}`,
-        author:
-          prog.author ||
-          (meta ? formatAuthors(meta.authors) : "") ||
-          favMatch?.author ||
-          offMatch?.author ||
-          "Public Domain Edition",
-        coverUrl:
-          prog.cover_url ||
-          (meta ? getCoverUrl(meta) : "") ||
-          favMatch?.cover_url ||
-          offMatch?.coverUrl ||
-          "",
-        progressPercent: prog.progress_percent || 0,
-        updatedAt: prog.updated_at || "",
+      if (!isCleanEnglishBook({ id, title, languages: ["en"] })) continue;
+
+      const coverUrl =
+        prog.cover_url ||
+        (meta ? getCoverUrl(meta) : "") ||
+        savedMatch?.cover_url ||
+        "";
+      const authorStr =
+        prog.author ||
+        (meta ? formatAuthors(meta.authors) : "") ||
+        savedMatch?.author ||
+        "Classic Author";
+      const isFinished =
+        Boolean(prog.finished) || (prog.progress_percent || 0) >= 95;
+
+      const bookObj = {
+        id,
+        title,
+        authors: meta?.authors?.length ? meta.authors : [{ name: authorStr }],
+        subjects: meta?.subjects || [],
+        bookshelves: meta?.bookshelves || [],
+        formats: coverUrl ? { "image/jpeg": coverUrl } : {},
+        _sortDate: prog.updated_at || "",
       };
 
-      if (prog.finished || item.progressPercent >= 95) {
-        finished.push(item);
+      if (isFinished) {
+        finished.push(bookObj);
       } else {
-        reading.push(item);
+        reading.push(bookObj);
       }
     }
 
-    reading.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    finished.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    return { readingItems: reading, finishedItems: finished };
-  }, [progressMap, bookMetadataMap, favorites, offlineBooks]);
+    reading.sort((a, b) => (b._sortDate || "").localeCompare(a._sortDate || ""));
+    finished.sort((a, b) => (b._sortDate || "").localeCompare(a._sortDate || ""));
+
+    return { readingBooks: reading, finishedBooks: finished };
+  }, [user, progressMap, favorites, bookMetadataMap]);
+
+  const activeList = activeTab === "finished" ? finishedBooks : readingBooks;
 
   const q = filterQuery.trim().toLowerCase();
-  const matchesQuery = (title, author) =>
-    !q ||
-    (title || "").toLowerCase().includes(q) ||
-    (author || "").toLowerCase().includes(q);
+  const filteredBooks = useMemo(() => {
+    if (!q) return activeList;
+    return activeList.filter((book) => {
+      const titleMatch = (book.title || "").toLowerCase().includes(q);
+      const authorMatch = formatAuthors(book.authors).toLowerCase().includes(q);
+      return titleMatch || authorMatch;
+    });
+  }, [activeList, q]);
 
-  const filteredFavorites = favorites.filter((f) =>
-    matchesQuery(f.title, f.author)
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredBooks.length / CATALOG_PAGE_SIZE)
   );
-  const filteredReading = readingItems.filter((i) =>
-    matchesQuery(i.title, i.author)
-  );
-  const filteredFinished = finishedItems.filter((i) =>
-    matchesQuery(i.title, i.author)
-  );
-  const filteredOffline = offlineBooks.filter((o) =>
-    matchesQuery(o.title, o.author)
+  const safePage = Math.min(page, totalPages);
+  const paginatedBooks = filteredBooks.slice(
+    (safePage - 1) * CATALOG_PAGE_SIZE,
+    safePage * CATALOG_PAGE_SIZE
   );
 
-  const isLoading =
-    libraryLoading ||
-    ((activeTab === "reading" || activeTab === "finished") && metaLoading);
+  const isLoading = authLoading || libraryLoading || metaLoading;
 
   const tabs = [
-    { id: "favorites", label: "Favorites", count: favorites.length, icon: Heart },
-    { id: "reading", label: "Reading", count: readingItems.length, icon: BookOpen },
-    { id: "finished", label: "Finished", count: finishedItems.length, icon: CheckCircle2 },
-    { id: "offline", label: "Offline", count: offlineBooks.length, icon: CloudCheck },
+    { id: "reading", label: "Currently Reading", count: readingBooks.length },
+    { id: "finished", label: "Finished", count: finishedBooks.length },
   ];
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    setPage(1);
+  };
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-paper)] text-[var(--color-ink)]">
@@ -173,463 +177,237 @@ function LibraryContent() {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-10 px-4 py-8 sm:px-6 sm:py-10 lg:px-10"
       >
-        {/* Page Header + Account Status */}
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="font-serif text-3xl font-bold tracking-tight text-[var(--color-ink)]">
-              My Library
-            </h1>
-            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-              {user
-                ? `Signed in as @${user.username} · Your library, bookmarks, and reading goals are active.`
-                : "Guest mode — saved in this browser. Sign in to keep a personal profile."}
-            </p>
-          </div>
+        {/* Editorial "My Shelf" Sanctuary Banner */}
+        <section className="overflow-hidden rounded-xl border border-[var(--color-outline-variant)] bg-[var(--color-paper-container-low)]">
+          <div className="h-1 w-full bg-[var(--color-accent-gold)]" />
+          <div className="flex flex-col justify-between gap-8 p-6 sm:p-8 lg:flex-row lg:items-center lg:p-10">
+            {/* Left: Serene Editorial Heading */}
+            <div className="max-w-md space-y-2.5">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-accent-gold)]">
+                <span
+                  aria-hidden="true"
+                  className="h-px w-4 bg-[var(--color-accent-gold)]"
+                />
+                <span>Personal Reading Desk</span>
+              </div>
+              <h1 className="font-serif text-4xl font-semibold tracking-tight text-[var(--color-primary-scholarly)] sm:text-5xl">
+                My Shelf
+              </h1>
+              <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] sm:text-base">
+                {user
+                  ? `Signed in as @${user.username} — track what you are reading and the books you have completed.`
+                  : "Sign in to keep track of your Currently Reading and Finished books."}
+              </p>
+            </div>
 
-          {!user && (
-            <div className="flex items-center gap-2">
+            {/* Center-Right: Circular Reading Goal Ring (shown when signed in) */}
+            {user && <ReadingStatsCard finishedCount={finishedBooks.length} />}
+          </div>
+        </section>
+
+        {/* Signed-out Gate: Currently Reading & Finished require Sign In */}
+        {!authLoading && !user ? (
+          <section
+            aria-label="Sign in required for My Shelf"
+            className="mx-auto my-8 max-w-lg rounded-xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-8 text-center shadow-2xs sm:p-10"
+          >
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-paper-container)] text-[var(--color-accent-gold)]">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="font-serif text-2xl font-semibold text-[var(--color-primary-scholarly)]">
+              Sign In to Open Your Shelf
+            </h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[var(--color-ink-muted)]">
+              <strong>Currently Reading</strong>, <strong>Finished</strong>, and
+              your daily reading goal are available once you sign in to your
+              Libriya account.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => openAuthModal("login")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-paper-container-low)] transition-colors"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--color-primary-container)] px-5 text-sm font-semibold text-white transition-all hover:bg-[var(--color-primary-hover)] active:scale-95"
               >
-                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <LogIn className="h-4 w-4" aria-hidden="true" />
                 <span>Sign In</span>
               </button>
               <button
                 type="button"
                 onClick={() => openAuthModal("register")}
-                className="rounded-xl bg-[var(--color-primary-container)] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:opacity-90 transition-opacity"
+                className="h-10 rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-5 text-sm font-semibold text-[var(--color-primary-scholarly)] transition-all hover:bg-[var(--color-paper-container)] active:scale-95"
               >
                 Create Account
               </button>
             </div>
-          )}
-        </div>
-
-        {/* Reading Goals, Streak & Stats */}
-        <ReadingStatsCard finishedCount={finishedItems.length} />
-
-        {/* Shelves Tablist + In-Library Filter */}
-        <div className="mb-6 flex flex-col gap-3 border-b border-[var(--color-outline-variant)] pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div
-            role="tablist"
-            aria-label="Library shelves"
-            className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0"
-          >
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  id={`tab-${tab.id}`}
-                  aria-selected={selected}
-                  aria-controls={`panel-${tab.id}`}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                    selected
-                      ? "bg-[var(--color-primary-container)] text-white shadow-xs"
-                      : "border border-[var(--color-outline-variant)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {tab.label} ({tab.count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative w-full sm:w-60">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-ink-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Filter your shelves..."
-              aria-label="Filter books in your library"
-              className="w-full rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] py-2 pl-8 pr-3 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent-gold)] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Skeleton Loading */}
-        {isLoading && (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, idx) => (
+          </section>
+        ) : (
+          <>
+            {/* Clean 2-Tab Shelf Filter Bar: Currently Reading & Finished */}
+            <section
+              aria-label="Filter your shelf"
+              className="flex flex-col justify-between gap-4 border-b border-[var(--color-outline-variant)] pb-3 sm:flex-row sm:items-center"
+            >
               <div
-                key={idx}
-                className="animate-pulse space-y-3 rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-4"
+                role="tablist"
+                aria-label="Shelf views"
+                className="no-scrollbar flex items-center gap-6 overflow-x-auto pb-1 sm:pb-0"
               >
-                <div className="h-24 rounded-xl bg-[var(--color-paper-container)]" />
-                <div className="h-4 w-3/4 rounded bg-[var(--color-paper-container)]" />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Tab 1: Favorites */}
-        {!isLoading && activeTab === "favorites" && (
-          <section role="tabpanel" id="panel-favorites" aria-labelledby="tab-favorites">
-            {filteredFavorites.length === 0 ? (
-              <div className="my-12 rounded-2xl border border-dashed border-[var(--color-outline-soft)] bg-[var(--color-surface)] p-12 text-center">
-                <BookmarkCheck
-                  className="mx-auto mb-3 h-12 w-12 text-[var(--color-ink-muted)] opacity-45"
-                  aria-hidden="true"
-                />
-                <h2 className="font-serif text-lg font-bold">
-                  {q ? "No Matching Favorites" : "No Favorites Yet"}
-                </h2>
-                <p className="mx-auto mt-1 max-w-sm text-xs text-[var(--color-ink-muted)]">
-                  Click the heart icon on any book card to save classics here.
-                </p>
-                <Link
-                  href="/"
-                  className="mt-4 inline-block rounded-xl bg-[var(--color-primary-container)] px-4 py-2 text-xs font-bold text-white hover:opacity-90"
-                >
-                  Browse Ebooks
-                </Link>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredFavorites.map((fav) => {
-                  const bmCount = getBookBookmarks(fav.book_id).length;
+                {tabs.map((tab) => {
+                  const selected = activeTab === tab.id;
                   return (
-                    <article
-                      key={fav.book_id}
-                      className="flex overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-4 shadow-2xs transition-all hover:border-[var(--color-accent-gold)]/60 hover:shadow-sm"
+                    <button
+                      key={tab.id}
+                      role="tab"
+                      id={`tab-${tab.id}`}
+                      aria-selected={selected}
+                      aria-controls={`panel-${tab.id}`}
+                      type="button"
+                      onClick={() => handleSelectTab(tab.id)}
+                      className={`whitespace-nowrap border-b-2 pb-2 text-sm transition-colors sm:-mb-[13px] sm:pb-3 ${
+                        selected
+                          ? "border-[var(--color-accent-gold)] font-semibold text-[var(--color-primary-scholarly)]"
+                          : "border-transparent font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-primary-scholarly)]"
+                      }`}
                     >
-                      <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-[var(--color-paper-container)] shadow-2xs">
-                        <BookCover
-                          src={fav.cover_url}
-                          bookId={fav.book_id}
-                          title={fav.title}
-                          author={fav.author}
-                        />
-                      </div>
-                      <div className="ml-4 flex min-w-0 flex-1 flex-col justify-between">
-                        <div>
-                          <h3 className="line-clamp-1 font-serif text-sm font-bold text-[var(--color-ink)]">
-                            {fav.title}
-                          </h3>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-ink-muted)]">
-                            {fav.author}
-                          </p>
-                          {bmCount > 0 && (
-                            <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600">
-                              <Bookmark className="h-3 w-3" aria-hidden="true" />
-                              {bmCount} {bmCount === 1 ? "note" : "notes"}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-3 flex items-center gap-2">
-                          <Link
-                            href={`/read/${fav.book_id}`}
-                            className="flex-1 rounded-xl bg-[var(--color-primary-container)] py-2 text-center text-xs font-bold text-white hover:opacity-90 transition-opacity"
-                          >
-                            Read Ebook
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => toggleFavorite(fav)}
-                            aria-label={`Remove ${fav.title} from favorites`}
-                            className="rounded-xl border border-[var(--color-outline-variant)] p-2 text-[var(--color-ink-muted)] hover:border-red-500/40 hover:text-red-500 transition-colors"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
+                      <span>{tab.label}</span>
+                      <span className="ml-1.5 text-xs font-normal text-[var(--color-ink-muted)]">
+                        ({tab.count})
+                      </span>
+                    </button>
                   );
                 })}
               </div>
-            )}
-          </section>
-        )}
 
-        {/* Tab 2: Currently Reading */}
-        {!isLoading && activeTab === "reading" && (
-          <section role="tabpanel" id="panel-reading" aria-labelledby="tab-reading">
-            {filteredReading.length === 0 ? (
-              <div className="my-12 rounded-2xl border border-dashed border-[var(--color-outline-soft)] bg-[var(--color-surface)] p-12 text-center">
-                <BookOpen
-                  className="mx-auto mb-3 h-12 w-12 text-[var(--color-ink-muted)] opacity-45"
+              <div className="relative w-full sm:w-64">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-muted)]"
                   aria-hidden="true"
                 />
-                <h2 className="font-serif text-lg font-bold">
-                  {q ? "No Matching Active Books" : "No Active Books"}
-                </h2>
-                <p className="mx-auto mt-1 max-w-sm text-xs text-[var(--color-ink-muted)]">
-                  Open any book from Discover to start reading. Your progress saves automatically.
-                </p>
-                <Link
-                  href="/"
-                  className="mt-4 inline-block rounded-xl bg-[var(--color-primary-container)] px-4 py-2 text-xs font-bold text-white hover:opacity-90"
-                >
-                  Explore Catalog
-                </Link>
+                <input
+                  type="search"
+                  value={filterQuery}
+                  onChange={(e) => {
+                    setFilterQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search your shelf..."
+                  aria-label="Search books on your shelf"
+                  className="h-9 w-full rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-9 pr-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent-gold)] focus:outline-none"
+                />
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredReading.map((item) => {
-                  const bmCount = getBookBookmarks(item.bookId).length;
-                  return (
-                    <article
-                      key={item.bookId}
-                      className="flex overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-4 shadow-2xs transition-all hover:border-[var(--color-accent-gold)]/60 hover:shadow-sm"
+            </section>
+
+            {/* Consistent 4-Column × 2-Row Shelf Grid */}
+            <section
+              role="tabpanel"
+              id={`panel-${activeTab}`}
+              aria-labelledby={`tab-${activeTab}`}
+              aria-label="Books on your shelf"
+            >
+              {isLoading ? (
+                <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+                  {Array.from({ length: 8 }).map((_, idx) => (
+                    <div key={idx} className="animate-pulse space-y-2.5">
+                      <div className="aspect-[2/3] w-full rounded-l-sm rounded-r-lg bg-[var(--color-paper-container)]" />
+                      <div className="h-4 w-4/5 rounded bg-[var(--color-paper-container)]" />
+                      <div className="h-3 w-1/2 rounded bg-[var(--color-paper-container)]" />
+                    </div>
+                  ))}
+                </div>
+              ) : paginatedBooks.length === 0 ? (
+                <div className="my-12 rounded-xl border border-dashed border-[var(--color-outline-soft)] bg-[var(--color-paper-container-low)] p-12 text-center">
+                  {activeTab === "finished" ? (
+                    <CheckCircle2
+                      className="mx-auto mb-3 h-10 w-10 text-[var(--color-ink-muted)] opacity-50"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <BookOpen
+                      className="mx-auto mb-3 h-10 w-10 text-[var(--color-ink-muted)] opacity-50"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <h2 className="font-serif text-xl font-semibold text-[var(--color-primary-scholarly)]">
+                    {q
+                      ? "No books match your search"
+                      : activeTab === "finished"
+                      ? "No finished books yet"
+                      : "No books currently in progress"}
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-sm text-sm text-[var(--color-ink-muted)]">
+                    {q
+                      ? "Try clearing your search or switching tabs."
+                      : activeTab === "finished"
+                      ? "Mark books finished inside the reader or book details to see completed titles here."
+                      : "Open any book from Discover to start reading — your progress will appear here automatically."}
+                  </p>
+                  {!q && (
+                    <Link
+                      href="/"
+                      className="mt-5 inline-flex h-10 items-center rounded-lg bg-[var(--color-primary-container)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
                     >
-                      <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-[var(--color-paper-container)] shadow-2xs">
-                        <BookCover
-                          src={item.coverUrl}
-                          bookId={item.bookId}
-                          title={item.title}
-                          author={item.author}
-                        />
-                      </div>
-                      <div className="ml-4 flex min-w-0 flex-1 flex-col justify-between">
-                        <div>
-                          <h3 className="line-clamp-1 font-serif text-sm font-bold text-[var(--color-ink)]">
-                            {item.title}
-                          </h3>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-ink-muted)]">
-                            {item.author}
-                          </p>
-                        </div>
-
-                        <div className="mt-2.5">
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[var(--color-ink-muted)]">
-                            <span>
-                              {bmCount > 0 ? `${bmCount} notes · ` : ""}Progress
-                            </span>
-                            <span className="font-mono">{Math.round(item.progressPercent)}%</span>
-                          </div>
-                          <div
-                            role="progressbar"
-                            aria-valuenow={Math.round(item.progressPercent)}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-label={`${item.title} reading progress`}
-                            className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-paper-container)]"
-                          >
-                            <div
-                              className="h-full bg-[var(--color-accent-gold)] transition-all"
-                              style={{ width: `${Math.max(item.progressPercent, 3)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="mt-3 flex items-center gap-1.5">
-                          <Link
-                            href={`/read/${item.bookId}`}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[var(--color-paper-container)] py-2 text-xs font-bold text-[var(--color-primary-scholarly)] hover:bg-[var(--color-primary-container)] hover:text-white transition-colors"
-                          >
-                            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Resume</span>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => setBookFinished(item.bookId, true)}
-                            aria-label={`Mark ${item.title} as finished`}
-                            className="rounded-xl border border-[var(--color-outline-variant)] p-2 text-[var(--color-ink-muted)] hover:border-emerald-500/40 hover:text-emerald-500 transition-colors"
-                          >
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeProgress(item.bookId)}
-                            aria-label={`Remove ${item.title} from reading list`}
-                            className="rounded-xl border border-[var(--color-outline-variant)] p-2 text-[var(--color-ink-muted)] hover:border-red-500/40 hover:text-red-500 transition-colors"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Tab 3: Finished */}
-        {!isLoading && activeTab === "finished" && (
-          <section role="tabpanel" id="panel-finished" aria-labelledby="tab-finished">
-            {filteredFinished.length === 0 ? (
-              <div className="my-12 rounded-2xl border border-dashed border-[var(--color-outline-soft)] bg-[var(--color-surface)] p-12 text-center">
-                <CheckCircle2
-                  className="mx-auto mb-3 h-12 w-12 text-[var(--color-ink-muted)] opacity-45"
-                  aria-hidden="true"
-                />
-                <h2 className="font-serif text-lg font-bold">
-                  {q ? "No Matching Completed Books" : "No Completed Ebooks"}
-                </h2>
-                <p className="mx-auto mt-1 max-w-sm text-xs text-[var(--color-ink-muted)]">
-                  Click &ldquo;Mark Done&rdquo; on any book card or inside the reader to add books here.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredFinished.map((item) => (
-                  <article
-                    key={item.bookId}
-                    className="flex overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-4 shadow-2xs"
-                  >
-                    <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-[var(--color-paper-container)] shadow-2xs">
-                      <BookCover
-                        src={item.coverUrl}
-                        bookId={item.bookId}
-                        title={item.title}
-                        author={item.author}
+                      Explore Discover
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+                    {paginatedBooks.map((book) => (
+                      <BookCard
+                        key={book.id}
+                        book={book}
+                        onSelectDetails={setSelectedBook}
+                        showProgressBar
                       />
-                    </div>
-                    <div className="ml-4 flex min-w-0 flex-1 flex-col justify-between">
-                      <div>
-                        <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-500">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Finished</span>
-                        </div>
-                        <h3 className="line-clamp-1 font-serif text-sm font-bold text-[var(--color-ink)]">
-                          {item.title}
-                        </h3>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-ink-muted)]">
-                          {item.author}
-                        </p>
-                      </div>
+                    ))}
+                  </div>
 
-                      <div className="mt-3 flex items-center gap-1.5">
-                        <Link
-                          href={`/read/${item.bookId}`}
-                          className="flex-1 rounded-xl border border-[var(--color-outline-variant)] py-2 text-center text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-container-low)] transition-colors"
-                        >
-                          Re-read
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => setBookFinished(item.bookId, false)}
-                          aria-label={`Move ${item.title} back to currently reading`}
-                          className="rounded-xl border border-[var(--color-outline-variant)] p-2 text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-container)] transition-colors"
-                        >
-                          <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeProgress(item.bookId)}
-                          aria-label={`Remove ${item.title} from finished list`}
-                          className="rounded-xl border border-[var(--color-outline-variant)] p-2 text-[var(--color-ink-muted)] hover:border-red-500/40 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Tab 4: Offline Saved EPUBs */}
-        {!isLoading && activeTab === "offline" && (
-          <section role="tabpanel" id="panel-offline" aria-labelledby="tab-offline">
-            {filteredOffline.length === 0 ? (
-              <div className="my-12 rounded-2xl border border-dashed border-[var(--color-outline-soft)] bg-[var(--color-surface)] p-12 text-center">
-                <CloudCheck
-                  className="mx-auto mb-3 h-12 w-12 text-[var(--color-ink-muted)] opacity-45"
-                  aria-hidden="true"
-                />
-                <h2 className="font-serif text-lg font-bold">
-                  {q ? "No Matching Offline Books" : "No Offline Books Saved"}
-                </h2>
-                <p className="mx-auto mt-1 max-w-sm text-xs text-[var(--color-ink-muted)]">
-                  Open any book in the reader and tap &ldquo;Save Offline&rdquo; to cache it in your browser for instant, offline reading.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredOffline.map((item) => (
-                  <article
-                    key={item.bookId}
-                    className="flex overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-4 shadow-2xs"
-                  >
-                    <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-[var(--color-paper-container)] shadow-2xs">
-                      <BookCover
-                        src={item.coverUrl}
-                        bookId={item.bookId}
-                        title={item.title}
-                        author={item.author}
-                      />
-                    </div>
-                    <div className="ml-4 flex min-w-0 flex-1 flex-col justify-between">
-                      <div>
-                        <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-500">
-                          <CloudCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            Offline Ready ·{" "}
-                            {item.byteLength > 0
-                              ? `${(item.byteLength / (1024 * 1024)).toFixed(1)} MB`
-                              : "Cached"}
-                          </span>
-                        </div>
-                        <h3 className="line-clamp-1 font-serif text-sm font-bold text-[var(--color-ink)]">
-                          {item.title}
-                        </h3>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-ink-muted)]">
-                          {item.author}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 flex items-center gap-2">
-                        <Link
-                          href={`/read/${item.bookId}`}
-                          className="flex-1 rounded-xl bg-[var(--color-primary-container)] py-2 text-center text-xs font-bold text-white hover:opacity-90 transition-opacity"
-                        >
-                          Read Offline
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => removeOfflineBook(item.bookId)}
-                          aria-label={`Remove offline copy of ${item.title}`}
-                          className="rounded-xl border border-[var(--color-outline-variant)] p-2 text-[var(--color-ink-muted)] hover:border-red-500/40 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
+                  {filteredBooks.length > CATALOG_PAGE_SIZE && (
+                    <PaginationBar
+                      page={safePage}
+                      hasPrev={safePage > 1}
+                      hasNext={safePage < totalPages}
+                      totalCount={filteredBooks.length}
+                      onPageChange={(nextPage) => {
+                        setPage(nextPage);
+                        if (typeof window !== "undefined") {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
+                      }}
+                    />
+                  )}
+                </>
+              )}
+            </section>
+          </>
         )}
       </main>
 
       <Footer />
+
+      {/* Book Details Sheet */}
+      <BookDetailSheet
+        book={selectedBook}
+        onClose={() => setSelectedBook(null)}
+      />
     </div>
   );
 }
 
 export default function LibraryPage() {
   return (
-    <ErrorBoundary fallbackTitle="Library Error">
+    <ErrorBoundary fallbackTitle="My Shelf Error">
       <Suspense
         fallback={
-          <div className="p-8 text-center font-sans text-sm text-[var(--color-ink-muted)]">
-            Loading library...
+          <div className="p-10 text-center font-sans text-sm text-[var(--color-ink-muted)]">
+            Opening your shelf...
           </div>
         }
       >
-        <LibraryContent />
+        <ShelfContent />
       </Suspense>
     </ErrorBoundary>
   );

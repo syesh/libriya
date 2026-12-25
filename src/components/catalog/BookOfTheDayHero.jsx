@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Calendar, Heart, Sparkles } from "lucide-react";
+import { Bookmark, BookmarkCheck, BookOpen } from "lucide-react";
 import { useLibrary } from "@/context/LibraryContext";
+import { prefetchEpub } from "@/lib/epubPrefetch";
 import BookCover from "@/components/ui/BookCover";
 
 export default function BookOfTheDayHero({ book }) {
@@ -18,99 +19,98 @@ export default function BookOfTheDayHero({ book }) {
     });
   };
 
+  const handlePrefetch = () => {
+    prefetchEpub({
+      bookId: book.id,
+      title: book.title,
+      author: book.author,
+      coverUrl: book.coverUrl,
+    });
+  };
+
   return (
     <section
-      aria-labelledby="featured-book-heading"
-      className="relative mb-12 overflow-hidden rounded-3xl border border-[#2a3f57]/70 bg-gradient-to-br from-[#0b1929] via-[#152b44] to-[#1e1f33] p-6 text-white shadow-[0_24px_60px_-20px_rgba(11,25,41,0.55)] sm:p-10"
+      aria-labelledby="book-of-the-day-heading"
+      onMouseEnter={handlePrefetch}
+      className="mb-10 rounded-xl border border-[var(--color-outline-variant)] border-t-2 border-t-[var(--color-accent-gold)] bg-[var(--color-paper-container-low)] p-6 sm:p-9 lg:p-11"
     >
-      {/* Ambient Editorial Glows */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-sky-400/15 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:20px_20px] opacity-30"
-      />
-
-      <div className="relative flex flex-col-reverse items-center justify-between gap-8 md:flex-row">
-        <div className="max-w-2xl space-y-4 text-center md:text-left">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-3.5 py-1 text-xs font-semibold text-amber-200 backdrop-blur-sm">
-            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Featured Classic</span>
-            <span aria-hidden="true" className="opacity-40">
-              &bull;
-            </span>
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{book.readTime}</span>
+      <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+        {/* Left Column: Reader-Focused Editorial Spotlight */}
+        <div className="space-y-4 text-center lg:col-span-7 lg:space-y-5 lg:text-left">
+          <div className="inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[var(--color-accent-gold)]">
+            <span
+              aria-hidden="true"
+              className="h-px w-5 bg-[var(--color-accent-gold)]"
+            />
+            <span>Book of the Day &middot; {book.readTime}</span>
           </div>
 
-          <h1
-            id="featured-book-heading"
-            className="font-serif text-3xl font-bold leading-tight tracking-tight text-white sm:text-5xl"
-          >
-            {book.title}
-          </h1>
+          <div className="space-y-1.5">
+            <h1
+              id="book-of-the-day-heading"
+              className="font-serif text-3xl font-bold leading-[1.1] tracking-tight text-[var(--color-primary-scholarly)] sm:text-4xl lg:text-5xl"
+            >
+              {book.title}
+            </h1>
+            <p className="font-serif text-lg italic text-[var(--color-ink-muted)] sm:text-xl lg:text-2xl">
+              by {book.author}
+            </p>
+          </div>
 
-          <p className="font-sans text-sm font-medium text-amber-100/85">
-            by <span className="text-white">{book.author}</span>
-          </p>
-
-          <p className="mx-auto max-w-xl font-sans text-sm leading-relaxed text-slate-200/90 sm:text-base md:mx-0">
+          <p className="mx-auto max-w-xl text-sm leading-relaxed text-[var(--color-ink-muted)] sm:text-base lg:mx-0">
             {book.description}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 md:justify-start">
+          <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2 lg:justify-start">
             <Link
               href={`/read/${book.id}`}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-200 px-6 py-3 text-xs font-bold text-[#0f1f33] shadow-lg shadow-amber-950/25 transition-all hover:-translate-y-0.5 hover:from-amber-200 hover:to-amber-100"
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-[var(--color-primary-container)] px-5 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-[var(--color-primary-hover)] active:scale-95"
             >
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-              <span>Start Reading Free</span>
+              <BookOpen className="h-[18px] w-[18px]" aria-hidden="true" />
+              <span>Open Book</span>
             </Link>
 
             <button
               type="button"
               onClick={handleToggleFavorite}
               aria-pressed={isFav}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-5 py-3 text-xs font-bold backdrop-blur-sm transition-all ${
+              className={`inline-flex h-11 items-center gap-2 rounded-lg border px-5 text-sm font-semibold transition-all duration-150 active:scale-95 ${
                 isFav
-                  ? "border-rose-400/60 bg-rose-500/25 text-rose-100 hover:bg-rose-500/35"
-                  : "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                  ? "border-[var(--color-accent-gold)]/50 bg-[var(--color-brass-soft)]/50 text-[var(--color-accent-gold)] hover:bg-[var(--color-brass-soft)]/70"
+                  : "border-[var(--color-outline-variant)] bg-[var(--color-surface)] text-[var(--color-primary-scholarly)] hover:bg-[var(--color-paper-container)]"
               }`}
             >
-              <Heart
-                className={`h-4 w-4 ${isFav ? "fill-current" : ""}`}
-                aria-hidden="true"
-              />
-              <span>{isFav ? "Saved in Library" : "Save to Library"}</span>
+              {isFav ? (
+                <BookmarkCheck className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Bookmark className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
+              <span>{isFav ? "Saved on Shelf" : "Save to Shelf"}</span>
             </button>
           </div>
         </div>
 
-        {/* 3D-Styled Floating Book Cover */}
-        <Link
-          href={`/read/${book.id}`}
-          aria-label={`Read ${book.title}`}
-          className="group relative h-56 w-40 shrink-0 overflow-hidden rounded-xl border border-white/25 bg-black/30 shadow-[0_28px_50px_rgba(0,0,0,0.55)] ring-1 ring-amber-200/20 transition-all duration-300 hover:-translate-y-1.5 hover:rotate-1 sm:h-64 sm:w-44"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3 bg-gradient-to-r from-black/35 via-white/15 to-transparent"
-          />
-          <BookCover
-            src={book.coverUrl}
-            bookId={book.id}
-            title={book.title}
-            author={book.author}
-            priority
-            className="transition-transform duration-500 group-hover:scale-105"
-          />
-        </Link>
+        {/* Right Column: Tactile Physical Hardcover */}
+        <div className="flex items-center justify-center lg:col-span-5 lg:justify-end">
+          <Link
+            href={`/read/${book.id}`}
+            aria-label={`Open ${book.title}`}
+            className="book-spine-effect group relative aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-l-sm rounded-r-md border border-[var(--color-outline-variant)]/70 bg-[var(--color-surface)] transition-transform duration-300 hover:-translate-y-1 sm:w-52 lg:w-56"
+          >
+            <BookCover
+              src={book.coverUrl}
+              bookId={book.id}
+              title={book.title}
+              author={book.author}
+              priority
+              className="transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+            <div
+              aria-hidden="true"
+              className="book-spine-crease pointer-events-none absolute inset-0 z-10"
+            />
+          </Link>
+        </div>
       </div>
     </section>
   );

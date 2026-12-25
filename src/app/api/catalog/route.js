@@ -5,7 +5,7 @@ import {
 } from "@/lib/server/bookSources";
 import { fetchGutendexCatalog } from "@/lib/server/gutendex";
 import { FALLBACK_CLASSICS, queryFallbackCatalog } from "@/lib/fallbackCatalog";
-import { isValidBookId, isValidBookKey } from "@/lib/bookUtils";
+import { CATALOG_PAGE_SIZE, isValidBookId, isValidBookKey } from "@/lib/bookUtils";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -80,7 +80,6 @@ export async function GET(request) {
     Number.isFinite(rawPage) && rawPage > 0 && rawPage <= 5000 ? rawPage : 1;
   const search = (searchParams.get("search") || "").slice(0, 200);
   const topic = (searchParams.get("topic") || "").slice(0, 64);
-  const languages = (searchParams.get("languages") || "").slice(0, 16);
   const sort = (searchParams.get("sort") || "popular").slice(0, 16);
   const rawSource = (searchParams.get("source") || "all").toLowerCase();
   const source = VALID_SOURCES.includes(rawSource) ? rawSource : "all";
@@ -90,18 +89,32 @@ export async function GET(request) {
       page,
       search,
       topic,
-      languages,
       sort,
       source,
+      pageSize: CATALOG_PAGE_SIZE,
     });
     return NextResponse.json(data, { headers: CACHE_HEADERS });
   } catch {
-    const fallbackData = queryFallbackCatalog({ search, topic, languages, sort });
-    return NextResponse.json(fallbackData, {
-      headers: {
-        "Cache-Control": "public, max-age=60",
-        "X-Catalog-Source": "fallback",
+    const fallbackAll = queryFallbackCatalog({ search, topic, languages: "en", sort });
+    const start = (page - 1) * CATALOG_PAGE_SIZE;
+    const slice = (fallbackAll.results || []).slice(
+      start,
+      start + CATALOG_PAGE_SIZE
+    );
+    return NextResponse.json(
+      {
+        count: fallbackAll.count,
+        pageSize: CATALOG_PAGE_SIZE,
+        next: start + CATALOG_PAGE_SIZE < fallbackAll.count ? `page=${page + 1}` : null,
+        previous: page > 1 ? `page=${page - 1}` : null,
+        results: slice,
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "public, max-age=60",
+          "X-Catalog-Source": "fallback",
+        },
+      }
+    );
   }
 }

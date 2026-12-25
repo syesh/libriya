@@ -3,16 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  BookOpen,
-  BookmarkCheck,
-  Compass,
-  LogIn,
-  Moon,
-  Search,
-  Sun,
-  X,
-} from "lucide-react";
+import { Moon, Search, Sun, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLibrary } from "@/context/LibraryContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -26,8 +17,10 @@ export default function Header() {
   const searchInputRef = useRef(null);
 
   const { user, openAuthModal } = useAuth();
-  const { favorites } = useLibrary();
+  const { progressMap } = useLibrary();
   const { resolvedTheme, toggleTheme } = useTheme();
+
+  const libraryCount = user ? Object.keys(progressMap || {}).length : 0;
 
   const urlSearch = searchParams.get("search") || "";
   const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
@@ -97,46 +90,85 @@ export default function Header() {
     }
   };
 
+  const isDiscover = pathname === "/";
+  const isLibrary = pathname === "/library";
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[var(--color-outline-variant)]/80 bg-[var(--color-paper)]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-[var(--color-outline-variant)] bg-[var(--color-paper)]/95 backdrop-blur-md">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[var(--color-primary-container)] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[var(--color-primary-container)] focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
       >
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-3.5 py-2.5 sm:gap-5 sm:px-6 sm:py-3">
-        {/* Brand Logo */}
-        <Link
-          href="/"
-          className="group flex shrink-0 items-center gap-2.5 text-[var(--color-ink)]"
-        >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1b314b] to-[#0b1929] text-amber-200 shadow-sm ring-1 ring-amber-300/20 transition-transform group-hover:scale-105">
-            <BookOpen className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="hidden sm:block">
-            <span className="block font-serif text-lg font-bold leading-none tracking-tight text-[var(--color-primary-scholarly)]">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 lg:px-10">
+        {/* Left: Monogram + Wordmark + Clear Primary Nav */}
+        <div className="flex shrink-0 items-center gap-7 lg:gap-9">
+          <Link
+            href="/"
+            className="group flex items-center gap-2.5 text-[var(--color-primary-scholarly)]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.png"
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded-lg shadow-2xs transition-transform duration-150 group-hover:scale-105"
+            />
+            <span className="font-serif text-[22px] font-bold tracking-tight leading-none">
               Libriya
             </span>
-            <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-[var(--color-ink-muted)]">
-              Public Domain Library
-            </span>
-          </div>
-        </Link>
+          </Link>
 
-        {/* Search Bar */}
+          <nav
+            aria-label="Primary"
+            className="hidden items-center gap-6 md:flex"
+          >
+            <Link
+              href="/"
+              aria-current={isDiscover ? "page" : undefined}
+              className={`border-b-2 pb-1 text-sm transition-colors duration-150 ${
+                isDiscover
+                  ? "border-[var(--color-accent-gold)] font-semibold text-[var(--color-primary-scholarly)]"
+                  : "border-transparent font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-primary-scholarly)]"
+              }`}
+            >
+              Discover
+            </Link>
+
+            <Link
+              href="/library"
+              aria-current={isLibrary ? "page" : undefined}
+              className={`flex items-center gap-2 border-b-2 pb-1 text-sm transition-colors duration-150 ${
+                isLibrary
+                  ? "border-[var(--color-accent-gold)] font-semibold text-[var(--color-primary-scholarly)]"
+                  : "border-transparent font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-primary-scholarly)]"
+              }`}
+            >
+              <span>My Shelf</span>
+              {libraryCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-paper-container)] px-1.5 text-[11px] font-semibold text-[var(--color-primary-scholarly)]">
+                  {libraryCount}
+                </span>
+              )}
+            </Link>
+          </nav>
+        </div>
+
+        {/* Center-Right: Clean Editorial Search Input */}
         <form
           onSubmit={handleSearchSubmit}
           role="search"
-          className="relative flex-1 max-w-lg"
+          className="relative flex-1 max-w-md"
         >
           <label htmlFor={searchInputId} className="sr-only">
-            Search public domain classics by title or author
+            Search books or authors
           </label>
-          <div className="relative">
+          <div className="relative flex items-center">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-muted)]"
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--color-ink-muted)]"
               aria-hidden="true"
             />
             <input
@@ -145,22 +177,22 @@ export default function Header() {
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search classics or authors..."
-              className="w-full rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] py-2 pl-10 pr-9 text-sm text-[var(--color-ink)] placeholder-[var(--color-ink-muted)]/75 shadow-2xs transition-all focus:border-[var(--color-accent-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-gold)]/20"
+              placeholder="Search books or authors..."
+              className="h-10 w-full rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-10 pr-10 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 transition-colors focus:border-[var(--color-primary-scholarly)] focus:outline-none"
             />
             {searchTerm ? (
               <button
                 type="button"
                 onClick={handleClearSearch}
                 aria-label="Clear search query"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-container)] hover:text-[var(--color-ink)]"
+                className="absolute right-2.5 rounded-md p-1 text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-container)] hover:text-[var(--color-ink)] transition-colors"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             ) : (
               <kbd
                 aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--color-outline-variant)] bg-[var(--color-paper-container-low)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-ink-muted)] md:inline-block"
+                className="pointer-events-none absolute right-3 hidden rounded border border-[var(--color-outline-variant)] bg-[var(--color-paper-container)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-ink-muted)] sm:inline-block"
               >
                 /
               </kbd>
@@ -168,92 +200,50 @@ export default function Header() {
           </div>
         </form>
 
-        {/* Right Controls */}
-        <nav aria-label="Primary" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link
-            href="/"
-            aria-current={pathname === "/" ? "page" : undefined}
-            className={`hidden items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors md:flex ${
-              pathname === "/"
-                ? "bg-[var(--color-paper-container)] text-[var(--color-primary-scholarly)]"
-                : "text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-container-low)] hover:text-[var(--color-ink)]"
-            }`}
-          >
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>Discover</span>
-          </Link>
-
-          <Link
-            href="/library"
-            aria-current={pathname === "/library" ? "page" : undefined}
-            className={`hidden items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors md:flex ${
-              pathname === "/library"
-                ? "bg-[var(--color-paper-container)] text-[var(--color-primary-scholarly)]"
-                : "text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-container-low)] hover:text-[var(--color-ink)]"
-            }`}
-          >
-            <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-            <span>Library</span>
-            {favorites.length > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-primary-container)] px-1 text-[10px] font-bold text-white">
-                {favorites.length}
-              </span>
-            )}
-          </Link>
-
-          {/* Compact Smart Dark Mode Toggle */}
+        {/* Far Right: Calm Utility Controls */}
+        <div className="flex shrink-0 items-center gap-2.5">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={
               resolvedTheme === "dark"
-                ? "Switch to light theme"
-                : "Switch to dark theme"
+                ? "Switch to light reading mode"
+                : "Switch to dark reading mode"
             }
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent-gold)]/60 hover:text-[var(--color-ink)] transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-container)] hover:text-[var(--color-primary-scholarly)] active:scale-95 transition-all"
           >
             {resolvedTheme === "dark" ? (
-              <Sun className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <Sun className="h-[18px] w-[18px] text-amber-300" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
+              <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
             )}
           </button>
 
-          {/* Account Actions (desktop; mobile uses bottom nav) */}
-          <div className="hidden items-center gap-1.5 md:flex">
+          {/* Single Clear Account Action on Desktop */}
+          <div className="hidden md:block">
             {user ? (
               <button
                 type="button"
                 onClick={() => openAuthModal("login")}
                 aria-label={`Account settings for ${user.username}`}
-                className="flex max-w-[150px] items-center gap-2 rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] py-1 pl-1 pr-3 text-xs font-semibold text-[var(--color-ink)] shadow-2xs hover:border-[var(--color-accent-gold)] transition-all"
+                className="flex h-9 max-w-[160px] items-center gap-2 rounded-full border border-[var(--color-outline-variant)] bg-[var(--color-surface)] pl-1.5 pr-3.5 text-sm font-medium text-[var(--color-primary-scholarly)] hover:bg-[var(--color-paper-container-low)] active:scale-95 transition-all"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary-container)] text-[11px] font-bold text-white">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary-container)] text-xs font-semibold text-white">
                   {user.username.charAt(0).toUpperCase()}
                 </span>
-                <span className="truncate">{user.username}</span>
+                <span className="truncate">@{user.username}</span>
               </button>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("login")}
-                  className="flex items-center gap-1.5 rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-paper-container-low)] transition-colors"
-                >
-                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign In</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("register")}
-                  className="rounded-lg bg-[var(--color-primary-container)] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:opacity-90 transition-opacity"
-                >
-                  Sign Up
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => openAuthModal("login")}
+                className="h-9 rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-primary-scholarly)] hover:bg-[var(--color-paper-container)] active:scale-95 transition-all"
+              >
+                Sign In
+              </button>
             )}
           </div>
-        </nav>
+        </div>
       </div>
     </header>
   );

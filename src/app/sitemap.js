@@ -1,7 +1,11 @@
 import { DAILY_FEATURED_CLASSICS } from "@/lib/bookUtils";
 
 export default function sitemap() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://libriya.vercel.app";
+  const baseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "https://libriya.vercel.app");
   const now = new Date();
 
   const staticRoutes = [

@@ -8,16 +8,15 @@ import {
   getEpubProxyUrl,
   parseBookKey,
 } from "@/lib/bookUtils";
-import {
-  deleteOfflineEpub,
-  getOfflineEpub,
-  saveOfflineEpub,
-} from "@/lib/offlineCache";
 
 function getFontCss(fontFamily) {
-  if (fontFamily === "sans") return "system-ui, -apple-system, sans-serif";
-  if (fontFamily === "mono") return "ui-monospace, SFMono-Regular, monospace";
-  return "'Iowan Old Style', Georgia, Cambria, serif";
+  if (fontFamily === "sans") {
+    return "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+  }
+  if (fontFamily === "mono") {
+    return "ui-monospace, SFMono-Regular, Menlo, monospace";
+  }
+  return "'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, Cambria, serif";
 }
 
 function applyRenditionStyles(rendition, settings) {
@@ -28,17 +27,44 @@ function applyRenditionStyles(rendition, settings) {
 
   const sharedBody = {
     "line-height": `${clampedLineHeight} !important`,
-    padding: "20px 22px 48px !important",
+    padding: "16px 20px 36px !important",
     margin: "0 auto !important",
-    "max-width": "680px !important",
+    "max-width": "60ch !important",
     "overflow-wrap": "break-word !important",
+    "text-rendering": "optimizeLegibility !important",
+    "-webkit-font-smoothing": "antialiased !important",
     "overflow-y": isScrolled ? "visible !important" : "hidden !important",
     height: isScrolled ? "auto !important" : "100% !important",
   };
 
   const sharedParagraph = {
     "line-height": `${clampedLineHeight} !important`,
-    "margin-bottom": "1.25em !important",
+    "margin-bottom": "1.1em !important",
+    "text-align": "left !important",
+  };
+
+  const sharedHeading = {
+    "font-family": "'Newsreader', 'Iowan Old Style', Georgia, serif !important",
+    "font-weight": "500 !important",
+    "letter-spacing": "-0.01em !important",
+    "line-height": "1.25 !important",
+    "margin-top": "1.6em !important",
+    "margin-bottom": "0.85em !important",
+  };
+
+  const sharedBlockquote = {
+    "border-left": "2px solid rgba(134, 83, 20, 0.45) !important",
+    "padding-left": "1.15em !important",
+    "margin-left": "0 !important",
+    "font-style": "italic !important",
+    opacity: "0.9 !important",
+  };
+
+  const sharedImage = {
+    "max-width": "100% !important",
+    height: "auto !important",
+    display: "block !important",
+    margin: "1.25em auto !important",
   };
 
   rendition.themes.font(fontCss);
@@ -47,31 +73,40 @@ function applyRenditionStyles(rendition, settings) {
   rendition.themes.register("light", {
     body: {
       ...sharedBody,
-      background: "#FAF7F2 !important",
-      color: "#161A23 !important",
+      background: "#FDFBF7 !important",
+      color: "#1D1C19 !important",
     },
     p: sharedParagraph,
-    a: { color: "#2F5D84 !important" },
+    "h1, h2, h3": { ...sharedHeading, color: "#002046 !important" },
+    blockquote: sharedBlockquote,
+    img: sharedImage,
+    a: { color: "#1B365D !important" },
   });
 
   rendition.themes.register("sepia", {
     body: {
       ...sharedBody,
-      background: "#F4ECD8 !important",
-      color: "#5B4636 !important",
+      background: "#F7F0E0 !important",
+      color: "#4A3728 !important",
     },
     p: sharedParagraph,
-    a: { color: "#4A3623 !important" },
+    "h1, h2, h3": { ...sharedHeading, color: "#362519 !important" },
+    blockquote: sharedBlockquote,
+    img: sharedImage,
+    a: { color: "#774707 !important" },
   });
 
   rendition.themes.register("dark", {
     body: {
       ...sharedBody,
-      background: "#141619 !important",
-      color: "#E4E6EB !important",
+      background: "#16181E !important",
+      color: "#E6E2DA !important",
     },
     p: sharedParagraph,
-    a: { color: "#7CB4E4 !important" },
+    "h1, h2, h3": { ...sharedHeading, color: "#F3EFE8 !important" },
+    blockquote: sharedBlockquote,
+    img: sharedImage,
+    a: { color: "#9BC0F0 !important" },
   });
 
   rendition.themes.select(settings.theme);
@@ -86,7 +121,6 @@ export function useEpubReader({
   onProgressChange,
   onToggleChrome,
   onReadingMinute,
-  onOfflineStatusChange,
 }) {
   const parsedKey = parseBookKey(bookId);
   const normalizedKey = parsedKey?.key || "";
@@ -107,8 +141,6 @@ export function useEpubReader({
   const [currentHref, setCurrentHref] = useState("");
   const [toc, setToc] = useState([]);
   const [rawFinishedPrompt, setRawFinishedPrompt] = useState(false);
-  const [isOfflineCached, setIsOfflineCached] = useState(false);
-  const [savingOffline, setSavingOffline] = useState(false);
 
   if (normalizedKey !== prevKey) {
     setPrevKey(normalizedKey);
@@ -121,7 +153,6 @@ export function useEpubReader({
     setCurrentHref("");
     setToc([]);
     setRawFinishedPrompt(false);
-    setIsOfflineCached(false);
   }
 
   const settingsRef = useRef(settings);
@@ -131,7 +162,6 @@ export function useEpubReader({
   const onProgressChangeRef = useRef(onProgressChange);
   const onToggleChromeRef = useRef(onToggleChrome);
   const onReadingMinuteRef = useRef(onReadingMinute);
-  const onOfflineStatusChangeRef = useRef(onOfflineStatusChange);
   const saveTimerRef = useRef(null);
 
   useEffect(() => {
@@ -157,10 +187,6 @@ export function useEpubReader({
   useEffect(() => {
     onReadingMinuteRef.current = onReadingMinute;
   }, [onReadingMinute]);
-
-  useEffect(() => {
-    onOfflineStatusChangeRef.current = onOfflineStatusChange;
-  }, [onOfflineStatusChange]);
 
   useEffect(() => {
     promptDismissedRef.current = false;
@@ -236,27 +262,7 @@ export function useEpubReader({
         viewerRef.current?.replaceChildren();
 
         let arrayBuffer;
-        const offlineRecord = await getOfflineEpub(normalizedKey);
-        if (!active) return;
-
-        if (offlineRecord?.buffer) {
-          setIsOfflineCached(Boolean(offlineRecord.pinned));
-          if (!bookMetaRef.current && offlineRecord.title) {
-            setBookMeta({
-              id: normalizedKey,
-              title: offlineRecord.title,
-              authors: offlineRecord.author ? [{ name: offlineRecord.author }] : [],
-              formats: offlineRecord.coverUrl
-                ? { "image/jpeg": offlineRecord.coverUrl }
-                : {},
-            });
-          }
-          epubCacheRef.current = {
-            bookKey: normalizedKey,
-            buffer: offlineRecord.buffer.slice(0),
-          };
-          arrayBuffer = offlineRecord.buffer.slice(0);
-        } else if (
+        if (
           epubCacheRef.current &&
           epubCacheRef.current.bookKey === normalizedKey
         ) {
@@ -265,7 +271,10 @@ export function useEpubReader({
           const proxyUrl = getEpubProxyUrl(normalizedKey);
           if (!proxyUrl) throw new Error("Unsupported book identifier.");
 
-          const res = await fetch(proxyUrl, { signal: fetchController.signal });
+          const res = await fetch(proxyUrl, {
+            signal: fetchController.signal,
+            cache: "force-cache",
+          });
           if (!res.ok) {
             throw new Error(
               `Could not download EPUB file (HTTP ${res.status}).`
@@ -278,17 +287,6 @@ export function useEpubReader({
             buffer: fetched.slice(0),
           };
           arrayBuffer = fetched;
-
-          // Auto-cache in IndexedDB so repeat opens & layout switches are instant!
-          const meta = bookMetaRef.current;
-          saveOfflineEpub({
-            bookId: normalizedKey,
-            buffer: fetched,
-            title: meta?.title || "",
-            author: meta ? formatAuthors(meta.authors) : "",
-            coverUrl: meta ? getCoverUrl(meta) : "",
-            pinned: false,
-          }).catch(() => {});
         }
 
         if (!active || !viewerRef.current) return;
@@ -510,39 +508,6 @@ export function useEpubReader({
     setRawFinishedPrompt(false);
   }, []);
 
-  const toggleOfflineSave = useCallback(async () => {
-    if (savingOffline || !normalizedKey) return;
-    setSavingOffline(true);
-    try {
-      if (isOfflineCached) {
-        const removed = await deleteOfflineEpub(normalizedKey);
-        if (removed) {
-          setIsOfflineCached(false);
-          onOfflineStatusChangeRef.current?.(false);
-        }
-      } else if (
-        epubCacheRef.current &&
-        epubCacheRef.current.bookKey === normalizedKey
-      ) {
-        const meta = bookMetaRef.current;
-        const saved = await saveOfflineEpub({
-          bookId: normalizedKey,
-          buffer: epubCacheRef.current.buffer,
-          title: meta?.title || `Book #${normalizedKey}`,
-          author: meta ? formatAuthors(meta.authors) : "Public Domain Edition",
-          coverUrl: meta ? getCoverUrl(meta) : "",
-          pinned: true,
-        });
-        if (saved) {
-          setIsOfflineCached(true);
-          onOfflineStatusChangeRef.current?.(true);
-        }
-      }
-    } finally {
-      setSavingOffline(false);
-    }
-  }, [normalizedKey, isOfflineCached, savingOffline]);
-
   return {
     bookMeta,
     loading: validBookId ? loading : false,
@@ -554,9 +519,6 @@ export function useEpubReader({
     toc,
     showFinishedPrompt: rawFinishedPrompt && !isFinished,
     dismissFinishedPrompt,
-    isOfflineCached,
-    savingOffline,
-    toggleOfflineSave,
     goNext,
     goPrev,
     goToLocation,
