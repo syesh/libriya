@@ -14,29 +14,41 @@ function setCacheEntry(key, data) {
   catalogCache.set(key, data);
 }
 
-function buildParams(page, search, topic) {
+function buildParams(page, search, topic, languages, sort) {
   const params = new URLSearchParams({ page: String(page) });
   if (search.trim()) {
     params.set("search", search.trim());
   } else if (topic.trim()) {
     params.set("topic", topic.trim());
   }
+  if (languages?.trim()) {
+    params.set("languages", languages.trim());
+  }
+  if (sort && sort !== "popular") {
+    params.set("sort", sort);
+  }
   return params.toString();
 }
 
-function buildCatalogUrl(page, search, topic) {
-  return `/api/catalog?${buildParams(page, search, topic)}`;
+function buildCatalogUrl(page, search, topic, languages, sort) {
+  return `/api/catalog?${buildParams(page, search, topic, languages, sort)}`;
 }
 
-function buildDirectGutendexUrl(page, search, topic) {
-  return `https://gutendex.com/books/?${buildParams(page, search, topic)}`;
+function buildDirectGutendexUrl(page, search, topic, languages, sort) {
+  return `https://gutendex.com/books/?${buildParams(page, search, topic, languages, sort)}`;
 }
 
-async function fetchCatalogWithFallback(page, search, topic, signal) {
-  const directUrl = buildDirectGutendexUrl(page, search, topic);
-  const apiUrl = buildCatalogUrl(page, search, topic);
+async function fetchCatalogWithFallback(
+  page,
+  search,
+  topic,
+  languages,
+  sort,
+  signal
+) {
+  const directUrl = buildDirectGutendexUrl(page, search, topic, languages, sort);
+  const apiUrl = buildCatalogUrl(page, search, topic, languages, sort);
 
-  // 1. Try direct Gutendex from visitor's browser first (works reliably on Vercel without AWS IP blocks)
   try {
     const directRes = await fetch(directUrl, { signal });
     if (directRes.ok) {
@@ -46,7 +58,6 @@ async function fetchCatalogWithFallback(page, search, topic, signal) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
   }
 
-  // 2. Fallback to our server-cached /api/catalog endpoint
   try {
     const res = await fetch(apiUrl, { signal });
     if (res.ok) {
@@ -56,12 +67,18 @@ async function fetchCatalogWithFallback(page, search, topic, signal) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
   }
 
-  // 3. Final fallback: curated public-domain classics so the UI never breaks
-  return queryFallbackCatalog({ search, topic });
+  return queryFallbackCatalog({ search, topic, languages, sort });
 }
 
-export function useCatalog(page, search, topic, initialData) {
-  const url = buildCatalogUrl(page, search, topic);
+export function useCatalog(
+  page,
+  search,
+  topic,
+  initialData,
+  languages = "",
+  sort = "popular"
+) {
+  const url = buildCatalogUrl(page, search, topic, languages, sort);
 
   if (initialData && initialData.key === url && !catalogCache.has(url)) {
     setCacheEntry(url, initialData.data);
@@ -87,11 +104,18 @@ export function useCatalog(page, search, topic, initialData) {
     prefetchControllerRef.current?.abort();
 
     const prefetchNextPage = (nextPage) => {
-      const nextUrl = buildCatalogUrl(nextPage, search, topic);
+      const nextUrl = buildCatalogUrl(nextPage, search, topic, languages, sort);
       if (catalogCache.has(nextUrl)) return;
       const prefetchController = new AbortController();
       prefetchControllerRef.current = prefetchController;
-      fetchCatalogWithFallback(nextPage, search, topic, prefetchController.signal)
+      fetchCatalogWithFallback(
+        nextPage,
+        search,
+        topic,
+        languages,
+        sort,
+        prefetchController.signal
+      )
         .then((data) => {
           if (data) setCacheEntry(nextUrl, data);
         })
@@ -111,7 +135,14 @@ export function useCatalog(page, search, topic, initialData) {
       };
     }
 
-    fetchCatalogWithFallback(page, search, topic, controller.signal)
+    fetchCatalogWithFallback(
+      page,
+      search,
+      topic,
+      languages,
+      sort,
+      controller.signal
+    )
       .then((data) => {
         setCacheEntry(url, data);
         setFetchState({ url, data, error: null });
@@ -123,7 +154,7 @@ export function useCatalog(page, search, topic, initialData) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        const fallback = queryFallbackCatalog({ search, topic });
+        const fallback = queryFallbackCatalog({ search, topic, languages, sort });
         setFetchState({ url, data: fallback, error: null });
       });
 
@@ -131,7 +162,7 @@ export function useCatalog(page, search, topic, initialData) {
       controller.abort();
       prefetchControllerRef.current?.abort();
     };
-  }, [url, page, search, topic, retryToken]);
+  }, [url, page, search, topic, languages, sort, retryToken]);
 
   const cachedData =
     catalogCache.get(url) ??

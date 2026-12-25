@@ -69,13 +69,21 @@ export async function GET(request) {
     Number.isFinite(rawPage) && rawPage > 0 && rawPage <= 5000 ? rawPage : 1;
   const search = (searchParams.get("search") || "").slice(0, 200);
   const topic = (searchParams.get("topic") || "").slice(0, 64);
+  const languages = (searchParams.get("languages") || "").slice(0, 16);
+  const sort = (searchParams.get("sort") || "popular").slice(0, 16);
 
   try {
-    const data = await fetchGutendexCatalog({ page, search, topic });
+    const data = await fetchGutendexCatalog({
+      page,
+      search,
+      topic,
+      languages,
+      sort,
+    });
     return NextResponse.json(data, { headers: CACHE_HEADERS });
   } catch {
     // Never return 502 to the catalog UI — fall back gracefully
-    const fallbackData = queryFallbackCatalog({ search, topic });
+    const fallbackData = queryFallbackCatalog({ search, topic, languages, sort });
     return NextResponse.json(fallbackData, {
       headers: {
         "Cache-Control": "public, max-age=60",

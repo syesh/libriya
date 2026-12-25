@@ -32,6 +32,12 @@ export async function fetchGutendexCatalog(options) {
         else if (options.topic?.trim()) {
             params.set("topic", options.topic.trim());
         }
+        if (options.languages?.trim()) {
+            params.set("languages", options.languages.trim());
+        }
+        if (options.sort && ["popular", "ascending", "descending"].includes(options.sort) && options.sort !== "popular") {
+            params.set("sort", options.sort);
+        }
     }
     const url = `https://gutendex.com/books/?${params.toString()}`;
     const cached = getCached(url);

@@ -262,11 +262,17 @@ export const FALLBACK_CLASSICS = [
   },
 ];
 
-export function queryFallbackCatalog({ search = "", topic = "" }) {
+export function queryFallbackCatalog({
+  search = "",
+  topic = "",
+  languages = "",
+  sort = "popular",
+}) {
   const q = search.trim().toLowerCase();
   const t = topic.trim().toLowerCase();
+  const lang = languages.trim().toLowerCase();
 
-  let results = FALLBACK_CLASSICS;
+  let results = [...FALLBACK_CLASSICS];
   if (q) {
     results = results.filter(
       (b) =>
@@ -279,6 +285,18 @@ export function queryFallbackCatalog({ search = "", topic = "" }) {
         b.subjects.some((s) => s.toLowerCase().includes(t)) ||
         b.bookshelves.some((s) => s.toLowerCase().includes(t))
     );
+  }
+
+  if (lang) {
+    results = results.filter((b) =>
+      b.languages.some((l) => l.toLowerCase() === lang)
+    );
+  }
+
+  if (sort === "ascending") {
+    results.sort((a, b) => a.id - b.id);
+  } else if (sort === "descending") {
+    results.sort((a, b) => b.id - a.id);
   }
 
   return {
