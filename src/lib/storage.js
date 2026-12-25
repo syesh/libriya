@@ -1,3 +1,8 @@
+import {
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
+
 export const LOCAL_STORAGE_KEY = "libriya_guest_data_v1";
 
 export const DEFAULT_READER_SETTINGS = {
@@ -79,37 +84,66 @@ function saveLocalData(data) {
   }
 }
 
-// --- AUTH (Server-backed HttpOnly Cookie Session) ---
+// --- SUPABASE AUTH ---
+export function normalizeSupabaseUser(sbUser) {
+  if (!sbUser) return null;
+  const metaUsername =
+    typeof sbUser.user_metadata?.username === "string"
+      ? sbUser.user_metadata.username.trim()
+      : "";
+  const emailPrefix =
+    typeof sbUser.email === "string" && sbUser.email.includes("@")
+      ? sbUser.email.split("@")[0]
+      : "reader";
+  return {
+    id: sbUser.id,
+    email: sbUser.email || "",
+    username: metaUsername || emailPrefix,
+  };
+}
+
 export async function getCurrentUser() {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return null;
   try {
-    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.user ?? null;
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data?.user) return null;
+    return normalizeSupabaseUser(data.user);
   } catch {
     return null;
   }
 }
 
-export async function loginWithPassword(username, password) {
+export async function loginWithEmail(email, password) {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return {
+      success: false,
+      message: "Supabase is not configured yet. Add your environment variables.",
+    };
+  }
+
+  const trimmedEmail = String(email || "").trim().toLowerCase();
+  if (!trimmedEmail || !password) {
+    return { success: false, message: "Please enter both email and password." };
+  }
+
   try {
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password,
     });
-    const data = await res.json();
-    if (!res.ok || !data.user) {
+    if (error || !data?.user) {
       return {
         success: false,
-        message: data.error || "Invalid username or password.",
+        message: error?.message || "Invalid email or password.",
       };
     }
+    const user = normalizeSupabaseUser(data.user);
     return {
       success: true,
-      user: data.user,
-      message: data.message || `Signed in as ${data.user.username}.`,
+      user,
+      message: `Welcome back, ${user.username}.`,
     };
   } catch {
     return {
@@ -119,46 +153,130 @@ export async function loginWithPassword(username, password) {
   }
 }
 
-export async function registerWithPassword(username, password) {
+export async function registerWithEmail(email, password, username) {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return {
+      success: false,
+      message: "Supabase is not configured yet. Add your environment variables.",
+    };
+  }
+
+  const trimmedEmail = String(email || "").trim().toLowerCase();
+  const cleanUsername = String(username || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_]/g, "");
+
+  if (!trimmedEmail || !password) {
+    return { success: false, message: "Please enter an email and password." };
+  }
+  if (password.length < 8) {
+    return {
+      success: false,
+      message: "Password must be at least 8 characters long.",
+    };
+  }
+
   try {
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+    const emailRedirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/auth/callback?next=/library`
+        : undefined;
+
+    const { data, error } = await supabase.auth.signUp({
+      email: trimmedEmail,
+      password,
+      options: {
+        emailRedirectTo,
+        data: cleanUsername ? { username: cleanUsername } : undefined,
+      },
     });
-    const data = await res.json();
-    if (!res.ok || !data.user) {
+
+    if (error) {
       return {
         success: false,
-        message: data.error || "Could not create account.",
+        message: error.message || "Could not create account.",
       };
     }
+
+    // If email confirmation is enabled in Supabase, session will be null until confirmed
+    if (data?.user && !data?.session) {
+      return {
+        success: true,
+        requiresConfirmation: true,
+        user: null,
+        message:
+          "Check your email to confirm your account, then sign in to open My Shelf.",
+      };
+    }
+
+    const user = normalizeSupabaseUser(data?.user);
     return {
       success: true,
-      user: data.user,
-      message: data.message || `Account created for ${data.user.username}.`,
+      requiresConfirmation: false,
+      user,
+      message: user ? `Account created for ${user.username}.` : "Account created.",
     };
   } catch {
     return {
       success: false,
       message: "Unable to connect to authentication service.",
+    };
+  }
+}
+
+export async function sendPasswordResetEmail(email) {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return {
+      success: false,
+      message: "Supabase is not configured yet.",
+    };
+  }
+
+  const trimmedEmail = String(email || "").trim().toLowerCase();
+  if (!trimmedEmail) {
+    return { success: false, message: "Enter your email address first." };
+  }
+
+  try {
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/auth/callback?next=/library`
+        : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+      redirectTo,
+    });
+    if (error) {
+      return {
+        success: false,
+        message: error.message || "Could not send password reset email.",
+      };
+    }
+    return {
+      success: true,
+      message:
+        "If an account exists for that email, a password reset link has been sent.",
+    };
+  } catch {
+    return {
+      success: false,
+      message: "Unable to send reset email right now.",
     };
   }
 }
 
 export async function signOutUser() {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return;
   try {
-    await fetch("/api/auth/logout", {
-      method: "POST",
-      credentials: "same-origin",
-    });
+    await supabase.auth.signOut();
   } catch {
-    // ignore network errors on logout
+    // ignore network errors on sign out
   }
 }
 
-// --- FAVORITES ---
+// --- SAVED SHELF BOOKMARKS ---
 function getUserFavoritesKey(userId) {
   return `libriya_favorites_${userId}`;
 }
@@ -180,16 +298,17 @@ function writeUserFavorites(userId, favorites) {
   try {
     localStorage.setItem(getUserFavoritesKey(userId), JSON.stringify(favorites));
   } catch (e) {
-    console.warn("Failed to save user favorites:", e);
+    console.warn("Failed to save user shelf:", e);
   }
 }
 
 export async function getFavorites(user) {
-  if (user) return readUserFavorites(user.id);
-  return getLocalData().favorites;
+  if (!user) return [];
+  return readUserFavorites(user.id);
 }
 
 export async function addFavoriteRecord(user, book) {
+  if (!user) return null;
   const key = String(book.book_id);
   const record = {
     ...book,
@@ -197,45 +316,30 @@ export async function addFavoriteRecord(user, book) {
     created_at: new Date().toISOString(),
   };
 
-  if (user) {
-    const existing = readUserFavorites(user.id);
-    if (!existing.some((f) => String(f.book_id) === key)) {
-      writeUserFavorites(user.id, [record, ...existing]);
-    }
-    return record;
-  }
-
-  const current = getLocalData();
-  if (!current.favorites.some((f) => String(f.book_id) === key)) {
-    current.favorites.unshift(record);
-    saveLocalData(current);
+  const existing = readUserFavorites(user.id);
+  if (!existing.some((f) => String(f.book_id) === key)) {
+    writeUserFavorites(user.id, [record, ...existing]);
   }
   return record;
 }
 
 export async function removeFavoriteRecord(user, bookId) {
+  if (!user) return;
   const key = String(bookId);
-  if (user) {
-    const existing = readUserFavorites(user.id);
-    writeUserFavorites(
-      user.id,
-      existing.filter((f) => String(f.book_id) !== key)
-    );
-    return;
-  }
-
-  const current = getLocalData();
-  current.favorites = current.favorites.filter((f) => String(f.book_id) !== key);
-  saveLocalData(current);
+  const existing = readUserFavorites(user.id);
+  writeUserFavorites(
+    user.id,
+    existing.filter((f) => String(f.book_id) !== key)
+  );
 }
 
-// --- READING PROGRESS (with optional book snapshot for instant Continue Reading) ---
+// --- READING PROGRESS (Supabase Cloud Sync + Per-User Local Cache) ---
 function getProgressStorageKey(user) {
   return user ? `libriya_progress_${user.id}` : "libriya_progress_guest";
 }
 
 function readLocalProgressMap(user) {
-  if (typeof window === "undefined") return {};
+  if (typeof window === "undefined" || !user) return {};
   try {
     const raw = localStorage.getItem(getProgressStorageKey(user));
     if (!raw) return {};
@@ -252,8 +356,63 @@ function readLocalProgressMap(user) {
   }
 }
 
+function writeLocalProgressMap(user, map) {
+  if (typeof window === "undefined" || !user) return;
+  try {
+    localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
+  } catch (e) {
+    console.warn("Failed to cache reading progress:", e);
+  }
+}
+
 export async function getAllProgress(user) {
-  return readLocalProgressMap(user);
+  if (!user) return {};
+  const localMap = readLocalProgressMap(user);
+
+  if (!isSupabaseConfigured()) return localMap;
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return localMap;
+
+  try {
+    const { data, error } = await supabase
+      .from("reading_progress")
+      .select(
+        "user_id, book_id, cfi_location, progress_percent, finished, title, author, cover_url, updated_at"
+      )
+      .eq("user_id", user.id);
+
+    if (error || !Array.isArray(data)) {
+      return localMap;
+    }
+
+    const merged = { ...localMap };
+    for (const row of data) {
+      const key = String(row.book_id);
+      const local = merged[key];
+      if (
+        !local ||
+        String(row.updated_at || "") >= String(local.updated_at || "")
+      ) {
+        merged[key] = {
+          id: `${user.id}_${key}`,
+          user_id: user.id,
+          book_id: key,
+          cfi_location: row.cfi_location || "",
+          progress_percent: Number(row.progress_percent) || 0,
+          finished: Boolean(row.finished),
+          title: row.title || local?.title || "",
+          author: row.author || local?.author || "",
+          cover_url: row.cover_url || local?.cover_url || "",
+          updated_at: row.updated_at || new Date().toISOString(),
+        };
+      }
+    }
+
+    writeLocalProgressMap(user, merged);
+    return merged;
+  } catch {
+    return localMap;
+  }
 }
 
 export async function saveBookProgress(
@@ -265,8 +424,8 @@ export async function saveBookProgress(
   existingProgress,
   bookSnapshot
 ) {
+  if (!user) return null;
   const key = String(bookId);
-  const ownerId = user?.id ?? "guest";
   const clampedPercent = Math.min(
     100,
     Math.max(0, Math.round(progressPercent * 10) / 10)
@@ -275,10 +434,10 @@ export async function saveBookProgress(
     finished !== undefined ? finished : Boolean(existingProgress?.finished);
 
   const record = {
-    id: `${ownerId}_${key}`,
-    user_id: ownerId,
+    id: `${user.id}_${key}`,
+    user_id: user.id,
     book_id: key,
-    cfi_location: cfiLocation,
+    cfi_location: cfiLocation || "",
     progress_percent: clampedPercent,
     finished: resolvedFinished,
     title: bookSnapshot?.title || existingProgress?.title || "",
@@ -287,30 +446,59 @@ export async function saveBookProgress(
     updated_at: new Date().toISOString(),
   };
 
-  if (typeof window !== "undefined") {
-    try {
-      const map = readLocalProgressMap(user);
-      map[key] = record;
-      localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
-    } catch (e) {
-      console.warn("Failed to save reading progress:", e);
-    }
+  const map = readLocalProgressMap(user);
+  map[key] = record;
+  writeLocalProgressMap(user, map);
+
+  const supabase = getSupabaseBrowserClient();
+  if (supabase) {
+    supabase
+      .from("reading_progress")
+      .upsert(
+        {
+          user_id: user.id,
+          book_id: key,
+          cfi_location: record.cfi_location,
+          progress_percent: record.progress_percent,
+          finished: record.finished,
+          title: record.title,
+          author: record.author,
+          cover_url: record.cover_url,
+          updated_at: record.updated_at,
+        },
+        { onConflict: "user_id,book_id" }
+      )
+      .then(() => {})
+      .catch(() => {
+        // Optional cloud table may not be created yet; local cache already saved
+      });
   }
+
   return record;
 }
 
 export async function clearBookProgress(user, bookId) {
-  if (typeof window === "undefined") return;
-  try {
-    const map = readLocalProgressMap(user);
-    delete map[String(bookId)];
-    localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
-  } catch (e) {
-    console.warn("Failed to remove reading progress:", e);
+  if (!user) return;
+  const key = String(bookId);
+  const map = readLocalProgressMap(user);
+  delete map[key];
+  writeLocalProgressMap(user, map);
+
+  const supabase = getSupabaseBrowserClient();
+  if (supabase) {
+    try {
+      await supabase
+        .from("reading_progress")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("book_id", key);
+    } catch {
+      // ignore if table not created yet
+    }
   }
 }
 
-// --- BOOKMARKS & PERSONAL NOTES ---
+// --- MARGIN NOTES & BOOKMARKS ---
 export function getBookmarksStorageKey(user) {
   return user ? `libriya_bookmarks_${user.id}` : "libriya_bookmarks_guest";
 }
@@ -382,9 +570,12 @@ export function saveReadingStats(user, stats) {
 export function computeReadingStreak(dailyMinutes = {}) {
   const today = new Date();
   let streak = 0;
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const cursor = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
 
-  // If user hasn't read today yet, allow streak to continue from yesterday
   const todayKey = getLocalDateKey(cursor);
   if (!dailyMinutes[todayKey] || dailyMinutes[todayKey] <= 0) {
     cursor.setDate(cursor.getDate() - 1);

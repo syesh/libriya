@@ -39,9 +39,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept auth endpoints or streaming EPUB proxy responses
+  // Never intercept auth callbacks or streaming EPUB proxy responses
   if (
-    url.pathname.startsWith("/api/auth") ||
+    url.pathname.startsWith("/auth/") ||
     url.pathname.startsWith("/api/proxy-epub")
   ) {
     return;

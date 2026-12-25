@@ -6,7 +6,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline' blob: https://fonts.googleapis.com",
   "img-src 'self' data: blob: https://www.gutenberg.org https://gutenberg.org https://aleph.gutenberg.org https://gutenberg.pglaf.org https://aleph.pglaf.org https://gutenberg.nabasny.com https://covers.openlibrary.org https://archive.org https://*.archive.org",
   "font-src 'self' data: blob: https://fonts.gstatic.com",
-  "connect-src 'self' https://gutendex.com https://archive.org https://openlibrary.org blob:",
+  "connect-src 'self' https://gutendex.com https://archive.org https://openlibrary.org https://*.supabase.co wss://*.supabase.co blob:",
   "frame-src 'self' blob: data:",
   "worker-src 'self' blob:",
   "object-src 'none'",
